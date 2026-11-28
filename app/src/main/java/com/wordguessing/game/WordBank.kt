@@ -500,7 +500,7 @@ object WordBank {
                 allWords.addAll(wordList)
             }
 
-            combined[category] = allWords.distinct()
+            combined[category] = allWords.distinct().filter { WordSafety.isAllowedWord(it) }
         }
 
         categories = combined
@@ -536,7 +536,7 @@ object WordBank {
                     difficultyMap[difficulty]
                         ?: emptyList()
 
-                for (word in wordList) {
+                for (word in wordList.filter { WordSafety.isAllowedWord(it) }) {
                     pool.add(
                         Pair(
                             word,
