@@ -206,6 +206,13 @@ class PlayerSetupActivity : Activity() {
                 Toast.makeText(this, "Please enter a name for every player.", Toast.LENGTH_SHORT).show()
                 return
             }
+            if (!WordSafety.isAllowedWord(name)) {
+                input?.error = "Choose an appropriate name."
+                input?.requestFocus()
+                Toast.makeText(this, "That player name is not allowed. Please choose another name.", Toast.LENGTH_SHORT).show()
+                return
+            }
+
             names.add(name)
         }
 
