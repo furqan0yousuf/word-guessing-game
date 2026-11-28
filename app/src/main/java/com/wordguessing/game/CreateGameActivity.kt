@@ -480,6 +480,18 @@ class CreateGameActivity : Activity() {
                 return@setOnClickListener
             }
 
+            if (
+                selectedWordSelection == "Manual Word" &&
+                !WordSafety.isAllowedWord(manualWord)
+            ) {
+                Toast.makeText(
+                    this,
+                    "Please choose an appropriate word.",
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@setOnClickListener
+            }
+
             val selectedCategory =
                 categorySpinner.selectedItem.toString()
 
