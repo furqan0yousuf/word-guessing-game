@@ -68,7 +68,7 @@ object WordSafety {
 
         val tokens = Regex("[A-Z0-9]+")
             .findAll(normalized)
-            .map { it.value.replace(Regex("(.)\\\\1+"), "$1") }
+            .map { it.value.replace(Regex("""(.)\1+"""), "$1") }
             .toList()
 
         if (tokens.isEmpty()) return false
