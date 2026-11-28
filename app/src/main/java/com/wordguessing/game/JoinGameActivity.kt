@@ -392,6 +392,15 @@ class JoinGameActivity : Activity() {
             return
         }
 
+        if (!WordSafety.isAllowedWord(playerName)) {
+            Toast.makeText(
+                this,
+                "That player name is not allowed. Please choose another name.",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
         if (playerName.length > 10) {
             Toast.makeText(
                 this,
@@ -1010,6 +1019,11 @@ joinButton.setOnClickListener {
 
                 if (playerName.isEmpty()) {
                     nameInput.error = "Enter your name."
+                    return@setOnClickListener
+                }
+
+                if (!WordSafety.isAllowedWord(playerName)) {
+                    nameInput.error = "Choose an appropriate name."
                     return@setOnClickListener
                 }
 
