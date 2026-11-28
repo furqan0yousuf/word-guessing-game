@@ -258,6 +258,12 @@ class GameActivity : Activity() {
             )
                 ?: ""
 
+        if (wordSelection == "Host Chooses Word" && !WordSafety.isAllowedWord(hostWord)) {
+            Toast.makeText(this, "This word is not allowed. Please choose another word.", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+
         nextWordChoice =
             intent.getStringExtra(
                 "nextWordChoice"
