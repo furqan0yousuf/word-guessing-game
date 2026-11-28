@@ -408,6 +408,16 @@ class CreateGameActivity : Activity() {
                 return@setOnClickListener
             }
 
+            if (!WordSafety.isAllowedWord(playerName)) {
+                nameInput.error = "Choose an appropriate name."
+                Toast.makeText(
+                    this,
+                    "That player name is not allowed. Please choose another name.",
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@setOnClickListener
+            }
+
             // Validate name length as a second safeguard.
             if (playerName.length > 10) {
                 Toast.makeText(
