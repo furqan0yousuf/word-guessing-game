@@ -259,6 +259,13 @@ class GameSetupActivity : Activity() {
                 return@setOnClickListener
             }
 
+            if (selectedWordSelection == "Host Chooses Word" &&
+                !WordSafety.isAllowedWord(hostWordInput.text.toString().trim())
+            ) {
+                Toast.makeText(this, "Please choose an appropriate word.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
             val selectedCategories = if (allCategoriesCheckBox.isChecked) {
                 categoryNames
             } else {
