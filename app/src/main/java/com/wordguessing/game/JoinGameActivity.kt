@@ -225,7 +225,7 @@ class JoinGameActivity : Activity() {
             EditText(this)
 
         nameInput.hint =
-            "Enter your name (max 10 characters)"
+            "Name (up to 7 letters or numbers)"
 
         nameInput.textSize =
             20f
@@ -233,7 +233,7 @@ class JoinGameActivity : Activity() {
         nameInput.setSingleLine(true)
 
         nameInput.filters =
-            arrayOf(InputFilter.LengthFilter(10))
+            arrayOf(PlayerNameInputFilter())
 
         layout.addView(nameInput)
 
@@ -392,19 +392,10 @@ class JoinGameActivity : Activity() {
             return
         }
 
-        if (!WordSafety.isAllowedWord(playerName)) {
+        if (!WordSafety.isValidPlayerName(playerName)) {
             Toast.makeText(
                 this,
-                "That player name is not allowed. Please choose another name.",
-                Toast.LENGTH_SHORT
-            ).show()
-            return
-        }
-
-        if (playerName.length > 10) {
-            Toast.makeText(
-                this,
-                "Your name cannot exceed 10 characters.",
+                "Use 1–7 letters or numbers only, and choose an appropriate name.",
                 Toast.LENGTH_SHORT
             ).show()
             return
@@ -944,7 +935,7 @@ joinButton.setOnClickListener {
             EditText(this)
 
         nameInput.hint =
-            "Your name (max 10 characters)"
+            "Name (up to 7 letters or numbers)"
 
         nameInput.setSingleLine(true)
 
@@ -1023,13 +1014,7 @@ joinButton.setOnClickListener {
                 }
 
                 if (!WordSafety.isAllowedWord(playerName)) {
-                    nameInput.error = "Choose an appropriate name."
-                    return@setOnClickListener
-                }
-
-                if (playerName.length > 10) {
-                    nameInput.error =
-                        "Maximum 10 characters."
+                    nameInput.error = "Use 1–7 lowercase letters or numbers only."
                     return@setOnClickListener
                 }
 
