@@ -47,7 +47,7 @@ class CreateGameActivity : Activity() {
 
         // YOUR NAME
         val nameTitle = TextView(this)
-        nameTitle.text = "Your Name (maximum 10 characters)"
+        nameTitle.text = "Your Name (up to 7 letters or numbers)"
         nameTitle.textSize = 20f
         nameTitle.setPadding(0, 30, 0, 10)
         layout.addView(nameTitle)
@@ -56,7 +56,7 @@ class CreateGameActivity : Activity() {
         nameInput.hint = "Enter your name"
         nameInput.textSize = 20f
         nameInput.setSingleLine(true)
-        nameInput.filters = arrayOf(InputFilter.LengthFilter(10))
+        nameInput.filters = arrayOf(PlayerNameInputFilter())
         layout.addView(nameInput)
 
         // ROOM TYPE
@@ -408,21 +408,11 @@ class CreateGameActivity : Activity() {
                 return@setOnClickListener
             }
 
-            if (!WordSafety.isAllowedWord(playerName)) {
-                nameInput.error = "Choose an appropriate name."
+            if (!WordSafety.isValidPlayerName(playerName)) {
+                nameInput.error = "Use 1–7 lowercase letters or numbers only."
                 Toast.makeText(
                     this,
-                    "That player name is not allowed. Please choose another name.",
-                    Toast.LENGTH_SHORT
-                ).show()
-                return@setOnClickListener
-            }
-
-            // Validate name length as a second safeguard.
-            if (playerName.length > 10) {
-                Toast.makeText(
-                    this,
-                    "Your name cannot exceed 10 characters.",
+                    "Use 1–7 letters or numbers only, and choose an appropriate name.",
                     Toast.LENGTH_SHORT
                 ).show()
                 return@setOnClickListener
