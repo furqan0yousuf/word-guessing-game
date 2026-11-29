@@ -247,415 +247,139 @@ gameReference()
             .child(gameCode)
 
     private fun createInitialScreen() {
+        ElegantUi.prepare(this)
+        val (scrollView, layout) = ElegantUi.page(this)
 
-        val scrollView =
-            ScrollView(this)
+        layout.addView(ElegantUi.header(this) { confirmLeaveGame() })
+        layout.addView(ElegantUi.intro(
+            this,
+            "Game in progress.",
+            "Take your turn, find the letters, and solve the word."
+        ))
 
-        val layout =
-            LinearLayout(this)
+        val overviewCard = ElegantUi.card(this)
+        categoryText = ElegantUi.text(this, "CATEGORY  ·  Waiting...", 12f, ElegantUi.forest, Typeface.BOLD).apply {
+            letterSpacing = 0.08f
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, ElegantUi.dp(this@OnlineGameRoundActivity, 8))
+        }
+        overviewCard.addView(categoryText)
 
-        layout.orientation =
-            LinearLayout.VERTICAL
+        val codeText = ElegantUi.text(this, "GAME CODE  ·  $gameCode", 11f, ElegantUi.body, Typeface.BOLD).apply {
+            gravity = Gravity.CENTER
+            letterSpacing = 0.08f
+        }
+        overviewCard.addView(codeText)
 
-        layout.setPadding(
-            16,
-            10,
-            16,
-            20
-        )
-
-        scrollView.addView(layout)
-
-        val title =
-            TextView(this)
-
-        title.text =
-            "Online Game"
-
-        title.textSize =
-            25f
-
-        title.gravity =
-            Gravity.CENTER
-
-        title.setTypeface(
-            null,
-            Typeface.BOLD
-        )
-
-        layout.addView(title)
-
-        val codeText =
-            TextView(this)
-
-        codeText.text =
-            "Game Code: $gameCode"
-
-        codeText.textSize =
-            17f
-
-        codeText.gravity =
-            Gravity.CENTER
-
-        codeText.setTypeface(
-            null,
-            Typeface.BOLD
-        )
-
-        codeText.setTextColor(
-            GameTheme.forest
-        )
-
-        layout.addView(codeText)
-
-        categoryText =
-            TextView(this)
-
-        categoryText.text =
-            "CATEGORY: Waiting..."
-
-        categoryText.textSize =
-            20f
-
-        categoryText.gravity =
-            Gravity.CENTER
-
-        categoryText.setTypeface(
-            null,
-            Typeface.BOLD
-        )
-
-        categoryText.setTextColor(
-            GameTheme.forest
-        )
-
-        categoryText.setPadding(
-            8,
-            8,
-            8,
-            8
-        )
-
-        layout.addView(categoryText)
-
-        val info =
-            TextView(this)
-
-        info.text =
+        val info = ElegantUi.text(
+            this,
             """
             Active Players: $maxPlayers
             Room Capacity: $roomCapacity
             Waiting Player Guesses: $waitingPlayerGuesses
 
-            Turn Time: ${
-                if (secondsPerTurn <= 0)
-                    "Unlimited"
-                else
-                    "$secondsPerTurn seconds"
-            }
-
-            Total Turns: ${
-                if (totalTurns <= 0)
-                    "Unlimited"
-                else
-                    "$totalTurns turns"
-            }
-
+            Turn Time: ${if (secondsPerTurn <= 0) "Unlimited" else "$secondsPerTurn seconds"}
+            Total Turns: ${if (totalTurns <= 0) "Unlimited" else "$totalTurns turns"}
             Next Word Master: $nextWordMaster
-            """.trimIndent()
+            """.trimIndent(),
+            13f,
+            ElegantUi.body
+        ).apply {
+            gravity = Gravity.CENTER
+            setLineSpacing(ElegantUi.dp(this@OnlineGameRoundActivity, 3).toFloat(), 1f)
+            setPadding(0, ElegantUi.dp(this@OnlineGameRoundActivity, 12), 0, 0)
+        }
+        overviewCard.addView(info)
 
-        info.textSize =
-            14f
+        playersText = ElegantUi.text(this, "", 14f, ElegantUi.forest, Typeface.BOLD).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, ElegantUi.dp(this@OnlineGameRoundActivity, 12), 0, 0)
+        }
+        overviewCard.addView(playersText)
 
-        info.gravity =
-            Gravity.CENTER
-
-        layout.addView(info)
-
-        val playersTitle =
-            TextView(this)
-
-        playersTitle.text =
-            "PLAYERS"
-
-        playersTitle.textSize =
-            19f
-
-        playersTitle.gravity =
-            Gravity.CENTER
-
-        playersTitle.setTypeface(
-            null,
+        wordMasterText = ElegantUi.text(
+            this,
+            "Word Master information will appear here.",
+            13f,
+            ElegantUi.body,
             Typeface.BOLD
-        )
+        ).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, ElegantUi.dp(this@OnlineGameRoundActivity, 8), 0, 0)
+        }
+        overviewCard.addView(wordMasterText)
+        layout.addView(overviewCard, ElegantUi.params(this, 2))
 
-        layout.addView(playersTitle)
+        val playCard = ElegantUi.card(this, 14).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        wordText = ElegantUi.text(this, "Waiting for game...", 30f, ElegantUi.forest, Typeface.BOLD).apply {
+            setAutoSizeTextTypeUniformWithConfiguration(12, 30, 1, TypedValue.COMPLEX_UNIT_SP)
+            maxLines = 3
+            isSingleLine = false
+            ellipsize = null
+            gravity = Gravity.CENTER
+            setPadding(ElegantUi.dp(this@OnlineGameRoundActivity, 4), ElegantUi.dp(this@OnlineGameRoundActivity, 18), ElegantUi.dp(this@OnlineGameRoundActivity, 4), ElegantUi.dp(this@OnlineGameRoundActivity, 16))
+        }
+        playCard.addView(wordText, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
 
-        playersText =
-            TextView(this)
+        turnText = ElegantUi.text(this, "Waiting...", 18f, ElegantUi.forest, Typeface.BOLD).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, ElegantUi.dp(this@OnlineGameRoundActivity, 4), 0, ElegantUi.dp(this@OnlineGameRoundActivity, 4))
+        }
+        playCard.addView(turnText)
 
-        playersText.textSize =
-            16f
+        timerText = ElegantUi.text(this, "Time: --", 22f, ElegantUi.forest, Typeface.BOLD).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, ElegantUi.dp(this@OnlineGameRoundActivity, 12))
+        }
+        playCard.addView(timerText)
 
-        playersText.setTypeface(
-            null,
-            Typeface.BOLD
-        )
-
-        playersText.setPadding(
-            0,
-            5,
-            0,
-            8
-        )
-
-        layout.addView(playersText)
-
-        wordMasterText =
-            TextView(this)
-
-        wordMasterText.text =
-            "Word Master information will appear here."
-
-        wordMasterText.textSize =
-            15f
-
-        wordMasterText.gravity =
-            Gravity.CENTER
-
-        wordMasterText.setTypeface(
-            null,
-            Typeface.BOLD
-        )
-
-        wordMasterText.setTextColor(
-            GameTheme.muted
-        )
-
-        layout.addView(wordMasterText)
-
-
-        wordText =
-            TextView(this)
-
-        wordText.setTextSize(
-            TypedValue.COMPLEX_UNIT_SP,
-            30f
-        )
-
-        wordText.setAutoSizeTextTypeUniformWithConfiguration(
-            12,
-            30,
-            1,
-            TypedValue.COMPLEX_UNIT_SP
-        )
-
-        // Allow long words and phrases to wrap.
-        wordText.maxLines = 3
-        wordText.isSingleLine = false
-        wordText.ellipsize = null
-
-        wordText.gravity =
-            Gravity.CENTER
-
-        wordText.setTypeface(
-            null,
-            Typeface.BOLD
-        )
-
-        wordText.setPadding(
-            4,
-            16,
-            4,
-            16
-        )
-
-        layout.addView(
-            wordText,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
-
-
-        wordText.text =
-            "Waiting for game..."
-
-        turnText =
-            TextView(this)
-
-        turnText.text =
-            "Waiting..."
-
-        turnText.textSize =
-            21f
-
-        turnText.gravity =
-            Gravity.CENTER
-
-        turnText.setTypeface(
-            null,
-            Typeface.BOLD
-        )
-
-        turnText.setPadding(
-            0,
-            4,
-            0,
-            2
-        )
-
-        layout.addView(turnText)
-
-        timerText =
-            TextView(this)
-
-        timerText.text =
-            "Time: --"
-
-        timerText.textSize =
-            23f
-
-        timerText.gravity =
-            Gravity.CENTER
-
-        timerText.setTypeface(
-            null,
-            Typeface.BOLD
-        )
-
-        layout.addView(timerText)
-
-        wholeWordButton =
-            Button(this)
-
-        wholeWordButton.text =
-            "GUESS WHOLE WORD"
-
-        wholeWordButton.textSize =
-            17f
-
-        wholeWordButton.setTypeface(
-            null,
-            Typeface.BOLD
-        )
-
-        wholeWordButton.setTextColor(
-            Color.WHITE
-        )
-
-        wholeWordButton.setBackgroundColor(
-            GameTheme.forest
-        )
-
-        wholeWordButton.isEnabled =
-            false
-
+        wholeWordButton = Button(this).apply {
+            text = "Guess whole word"
+            isEnabled = false
+        }
+        ElegantUi.styleButton(this, wholeWordButton, true)
         wholeWordButton.setOnClickListener {
-
-            if (
-                roundFinished ||
-                phase != "normal"
-            ) {
+            if (roundFinished || phase != "normal") return@setOnClickListener
+            if (!isMyPlayerActive()) {
+                showStatus("You are a waiting player. Active players take the turns.", Color.RED)
                 return@setOnClickListener
             }
-
-            if (
-                !isMyPlayerActive()
-            ) {
-
-                showStatus(
-                    "You are a waiting player. Active players take the turns.",
-                    Color.RED
-                )
-
+            if (currentPlayerUid != myUid) {
+                showStatus("It is not your turn.", Color.RED)
                 return@setOnClickListener
             }
-
-            if (
-                currentPlayerUid != myUid
-            ) {
-
-                showStatus(
-                    "It is not your turn.",
-                    Color.RED
-                )
-
-                return@setOnClickListener
-            }
-
             if (wholeWordAttemptUsed) {
-
-                showStatus(
-                    "You already used your whole-word guess this turn.",
-                    Color.RED
-                )
-
+                showStatus("You already used your whole-word guess this turn.", Color.RED)
                 return@setOnClickListener
             }
-
             showWholeWordDialog()
         }
+        playCard.addView(wholeWordButton, ElegantUi.params(this, 6))
 
-        layout.addView(
-            wholeWordButton
-        )
+        statusText = ElegantUi.text(this, "Connecting to game...", 13f, ElegantUi.body, Typeface.BOLD).apply {
+            gravity = Gravity.CENTER
+            setPadding(ElegantUi.dp(this@OnlineGameRoundActivity, 4), ElegantUi.dp(this@OnlineGameRoundActivity, 12), ElegantUi.dp(this@OnlineGameRoundActivity, 4), ElegantUi.dp(this@OnlineGameRoundActivity, 8))
+        }
+        playCard.addView(statusText)
 
-        statusText =
-            TextView(this)
+        letterBoard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, ElegantUi.dp(this@OnlineGameRoundActivity, 8), 0, 0)
+        }
+        playCard.addView(letterBoard)
+        layout.addView(playCard, ElegantUi.params(this, 14))
 
-        statusText.text =
-            "Connecting to Firebase..."
-
-        statusText.textSize =
-            15f
-
-        statusText.gravity =
-            Gravity.CENTER
-
-        statusText.setTypeface(
-            null,
-            Typeface.BOLD
-        )
-
-        statusText.setPadding(
-            4,
-            5,
-            4,
-            5
-        )
-
-        layout.addView(statusText)
-
-        letterBoard =
-            LinearLayout(this)
-
-        letterBoard.orientation =
-            LinearLayout.VERTICAL
-
-        layout.addView(letterBoard)
+        val leaveButton = Button(this).apply { text = "Leave game" }
+        ElegantUi.styleButton(this, leaveButton, false)
+        layout.addView(leaveButton, ElegantUi.params(this, 14))
+        leaveButton.setOnClickListener { confirmLeaveGame() }
 
         createLetterButtons()
-
-        val leaveButton =
-            Button(this)
-
-        leaveButton.text =
-            "Leave Game"
-
-        leaveButton.textSize =
-            16f
-
-        leaveButton.setOnClickListener {
-            confirmLeaveGame()
-        }
-
-        layout.addView(
-            leaveButton
-        )
-
-        GameTheme.apply(scrollView)
         setContentView(scrollView)
     }
 
@@ -694,8 +418,14 @@ gameReference()
                 Color.WHITE
             )
 
-            button.setBackgroundColor(
-                GameTheme.accent
+            button.background = ElegantUi.rounded(this, ElegantUi.sage, 9)
+            button.setTextColor(ElegantUi.forest)
+            button.minHeight = ElegantUi.dp(this, 42)
+            button.setPadding(
+                ElegantUi.dp(this, 5),
+                ElegantUi.dp(this, 4),
+                ElegantUi.dp(this, 5),
+                ElegantUi.dp(this, 4)
             )
 
             button.tag =
