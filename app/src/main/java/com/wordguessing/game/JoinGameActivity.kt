@@ -520,11 +520,11 @@ if (!hostExists) {
             android.graphics.drawable.GradientDrawable()
 
         background.setColor(
-            Color.rgb(241, 245, 239)
+            Color.WHITE
         )
 
         background.setStroke(
-            2,
+            1,
             Color.rgb(221, 230, 220)
         )
 
@@ -591,7 +591,8 @@ if (!hostExists) {
                 "🎮 $gameCode"
             }
 
-        codeText.textSize = 23f
+        codeText.textSize = 19f
+        codeText.setTextColor(ElegantUi.forest)
 
         codeText.setTypeface(
             null,
@@ -604,7 +605,8 @@ if (!hostExists) {
             TextView(this)
 
         hostText.text = "Host: $hostName"
-        hostText.textSize = 18f
+        hostText.textSize = 15f
+        hostText.setTextColor(ElegantUi.forest)
 
         hostText.setPadding(0, 8, 0, 0)
 
@@ -617,7 +619,8 @@ if (!hostExists) {
             "Players: $totalPlayers / $roomCapacity " +
                 "(Active limit: $maxPlayers)"
 
-        playersText.textSize = 17f
+        playersText.textSize = 13f
+        playersText.setTextColor(ElegantUi.body)
         playersText.setPadding(0, 5, 0, 0)
 
         card.addView(playersText)
@@ -626,7 +629,8 @@ if (!hostExists) {
             TextView(this)
 
         categoryText.text = "Category: $category"
-        categoryText.textSize = 17f
+        categoryText.textSize = 13f
+        categoryText.setTextColor(ElegantUi.body)
         categoryText.setPadding(0, 5, 0, 0)
 
         card.addView(categoryText)
@@ -637,7 +641,8 @@ if (!hostExists) {
         wordText.text =
             "Word Selection: $wordSelection"
 
-        wordText.textSize = 17f
+        wordText.textSize = 13f
+        wordText.setTextColor(ElegantUi.body)
         wordText.setPadding(0, 5, 0, 0)
 
         card.addView(wordText)
@@ -652,7 +657,8 @@ if (!hostExists) {
                 "Time per Turn: $secondsPerTurn seconds"
             }
 
-        timeText.textSize = 17f
+        timeText.textSize = 13f
+        timeText.setTextColor(ElegantUi.body)
         timeText.setPadding(0, 5, 0, 0)
 
         card.addView(timeText)
@@ -667,7 +673,8 @@ if (!hostExists) {
                 "Total Turns: $totalTurns"
             }
 
-        turnsText.textSize = 17f
+        turnsText.textSize = 13f
+        turnsText.setTextColor(ElegantUi.body)
         turnsText.setPadding(0, 5, 0, 10)
 
         card.addView(turnsText)
@@ -682,7 +689,7 @@ if (!hostExists) {
                 "JOIN GAME"
             }
 
-        joinButton.textSize = 17f
+        ElegantUi.styleButton(this, joinButton, true)
 
         card.addView(joinButton)
 
@@ -700,7 +707,6 @@ joinButton.setOnClickListener {
     )
 }
 
-        GameTheme.apply(card)
         card.background = background
     }
 
