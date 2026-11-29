@@ -303,7 +303,7 @@ gameReference()
         )
 
         codeText.setTextColor(
-            Color.rgb(0, 70, 140)
+            GameTheme.forest
         )
 
         layout.addView(codeText)
@@ -326,7 +326,7 @@ gameReference()
         )
 
         categoryText.setTextColor(
-            Color.rgb(0, 70, 140)
+            GameTheme.forest
         )
 
         categoryText.setPadding(
@@ -429,7 +429,7 @@ gameReference()
         )
 
         wordMasterText.setTextColor(
-            Color.DKGRAY
+            GameTheme.muted
         )
 
         layout.addView(wordMasterText)
@@ -546,7 +546,7 @@ gameReference()
         )
 
         wholeWordButton.setBackgroundColor(
-            Color.rgb(0, 70, 140)
+            GameTheme.forest
         )
 
         wholeWordButton.isEnabled =
@@ -655,6 +655,7 @@ gameReference()
             leaveButton
         )
 
+        GameTheme.apply(scrollView)
         setContentView(scrollView)
     }
 
@@ -694,7 +695,7 @@ gameReference()
             )
 
             button.setBackgroundColor(
-                Color.rgb(0, 100, 0)
+                GameTheme.accent
             )
 
             button.tag =
@@ -1547,14 +1548,14 @@ gameReference()
 
             showStatus(
                 "$departedName left. There is now only one active player.",
-                Color.rgb(0, 70, 140)
+                GameTheme.forest
             )
 
         } else {
 
             showStatus(
                 "$departedName left the game. $activeCount active players remain.",
-                Color.rgb(0, 70, 140)
+                GameTheme.forest
             )
         }
     }
@@ -1618,7 +1619,7 @@ gameReference()
 
                 showStatus(
                     "You are now playing alone. Continue guessing!",
-                    Color.rgb(0, 100, 0)
+                    GameTheme.accent
                 )
             }
             .setNegativeButton(
@@ -2101,7 +2102,7 @@ gameReference()
                 "Random Word — no Word Master"
 
             wordMasterText.setTextColor(
-                Color.rgb(0, 70, 140)
+                GameTheme.forest
             )
 
             return
@@ -2130,7 +2131,7 @@ gameReference()
             "WORD MASTER: $name"
 
         wordMasterText.setTextColor(
-            Color.rgb(0, 70, 140)
+            GameTheme.forest
         )
     }
 
@@ -2274,7 +2275,7 @@ gameReference()
         ) {
 
             turnText.setTextColor(
-                Color.rgb(0, 100, 0)
+                GameTheme.accent
             )
         }
     }
@@ -2346,9 +2347,9 @@ private fun setWordDisplayText(displayText: String) {
         val end = formatted.length
 
         val boxColor = if (index % 2 == 0) {
-            Color.rgb(234, 241, 252)
+            GameTheme.sage
         } else {
-            Color.rgb(233, 245, 237)
+            GameTheme.paleSage
         }
 
         formatted.setSpan(
@@ -2399,7 +2400,7 @@ private fun setWordDisplayText(displayText: String) {
                         if (isGuessed) {
                             Color.RED
                         } else {
-                            Color.rgb(0, 100, 0)
+                            GameTheme.accent
                         }
                     )
 
@@ -2441,11 +2442,7 @@ private fun setWordDisplayText(displayText: String) {
                 "FINAL CHALLENGE: $currentName"
 
             turnText.setTextColor(
-                Color.rgb(
-                    0,
-                    70,
-                    140
-                )
+                GameTheme.forest
             )
 
         } else {
@@ -2464,11 +2461,7 @@ private fun setWordDisplayText(displayText: String) {
                 }
 
             turnText.setTextColor(
-                Color.rgb(
-                    0,
-                    100,
-                    0
-                )
+                GameTheme.accent
             )
         }
     }
@@ -2763,11 +2756,7 @@ private fun setWordDisplayText(displayText: String) {
 
                         showStatus(
                             "Correct! You earned $occurrences point(s). Timer reset.",
-                            Color.rgb(
-                                0,
-                                100,
-                                0
-                            )
+                            GameTheme.accent
                         )
 
                     } else {
@@ -3329,11 +3318,7 @@ private fun setWordDisplayText(displayText: String) {
                 "Time: Unlimited"
 
             timerText.setTextColor(
-                Color.rgb(
-                    0,
-                    100,
-                    0
-                )
+                GameTheme.accent
             )
 
             return
@@ -3485,11 +3470,7 @@ private fun setWordDisplayText(displayText: String) {
                 "You are waiting for an active player to finish the round."
 
             statusText.setTextColor(
-                Color.rgb(
-                    0,
-                    70,
-                    140
-                )
+                GameTheme.forest
             )
 
             setWholeWordButtonEnabled(
@@ -3508,11 +3489,7 @@ private fun setWordDisplayText(displayText: String) {
                 "Choose a letter or guess the whole word."
 
             statusText.setTextColor(
-                Color.rgb(
-                    0,
-                    100,
-                    0
-                )
+                GameTheme.accent
             )
 
         } else {
@@ -3553,11 +3530,7 @@ private fun setWordDisplayText(displayText: String) {
             )
 
             wholeWordButton.setBackgroundColor(
-                Color.rgb(
-                    0,
-                    70,
-                    140
-                )
+                GameTheme.forest
             )
 
         } else {
@@ -3998,11 +3971,7 @@ private fun setWordDisplayText(displayText: String) {
 
                             showStatus(
                                 "Correct! You win the round!",
-                                Color.rgb(
-                                    0,
-                                    100,
-                                    0
-                                )
+                                GameTheme.accent
                             )
 
                         } else {
@@ -4731,11 +4700,7 @@ private fun setWordDisplayText(displayText: String) {
 
                     showStatus(
                         "New round started!",
-                        Color.rgb(
-                            0,
-                            100,
-                            0
-                        )
+                        GameTheme.accent
                     )
                 }
             }
@@ -5794,7 +5759,7 @@ private inner class WordBoxSpan(
         val originalColor = paint.color
         val originalStyle = paint.style
 
-        paint.color = Color.rgb(30, 41, 59)
+        paint.color = GameTheme.forest
         paint.style = Paint.Style.FILL
 
         canvas.drawText(
