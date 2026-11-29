@@ -2,6 +2,7 @@ package com.wordguessing.game
 
 import android.app.Activity
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -12,6 +13,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 
 object ElegantUi {
@@ -136,6 +138,11 @@ object ElegantUi {
             cornerRadius = dp(context, 12).toFloat()
             setStroke(dp(context, 1), border)
         }
+    }
+
+    fun styleSpinner(context: Context, spinner: Spinner) {
+        spinner.backgroundTintList = ColorStateList.valueOf(body)
+        spinner.setPadding(dp(context, 10), dp(context, 8), dp(context, 10), dp(context, 8))
     }
 
     fun styleButton(context: Context, button: Button, primary: Boolean = true) {
