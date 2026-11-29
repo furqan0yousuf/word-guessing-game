@@ -115,6 +115,6 @@ class OnlineGameActivity : Activity() {
                 """.trimIndent()
             )
             .setPositiveButton("OK", null)
-            .show()
+            .show().also { GameTheme.styleDialog(it) }.also { GameTheme.styleDialog(it) }
     }
 }
