@@ -168,6 +168,13 @@ class CreateGameActivity : Activity() {
             "Host chooses Word Master",
             "Winner chooses Word Master"
         )
+        ElegantUi.styleSpinner(this, turnsSpinner)
+        ElegantUi.styleSpinner(this, timeSpinner)
+        ElegantUi.styleSpinner(this, categorySpinner)
+        ElegantUi.styleSpinner(this, wordSelectionSpinner)
+        ElegantUi.styleSpinner(this, waitingGuessesSpinner)
+        ElegantUi.styleSpinner(this, roomCapacitySpinner)
+        ElegantUi.styleSpinner(this, playersSpinner)
         nextMasterSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, nextMasterOptions)
         advancedLayout.addView(nextMasterSpinner)
 
@@ -207,7 +214,8 @@ class CreateGameActivity : Activity() {
                     this,
                     "Please enter your name.",
                     Toast.LENGTH_SHORT
-                ).show()
+                )
+        ElegantUi.styleSpinner(this, nextMasterSpinner).show()
                 return@setOnClickListener
             }
 
