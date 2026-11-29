@@ -2396,13 +2396,7 @@ private fun setWordDisplayText(displayText: String) {
                     guessedLetters.contains(letter)
 
                 if (button.isSelected != isGuessed) {
-                    button.setBackgroundColor(
-                        if (isGuessed) {
-                            Color.RED
-                        } else {
-                            GameTheme.accent
-                        }
-                    )
+                    GameTheme.styleLetterButton(button, isGuessed)
 
                     button.isSelected = isGuessed
                 }
@@ -3523,26 +3517,7 @@ private fun setWordDisplayText(displayText: String) {
         wholeWordButton.isEnabled =
             enabled
 
-        if (enabled) {
-
-            wholeWordButton.setTextColor(
-                Color.WHITE
-            )
-
-            wholeWordButton.setBackgroundColor(
-                GameTheme.forest
-            )
-
-        } else {
-
-            wholeWordButton.setTextColor(
-                Color.DKGRAY
-            )
-
-            wholeWordButton.setBackgroundColor(
-                Color.LTGRAY
-            )
-        }
+        GameTheme.styleActionButton(wholeWordButton, enabled)
     }
 
     private fun showStatus(
