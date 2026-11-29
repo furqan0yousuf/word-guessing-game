@@ -352,6 +352,7 @@ class JoinGameActivity : Activity() {
 
         layout.addView(publicGamesContainer)
 
+        GameTheme.apply(scrollView)
         setContentView(scrollView)
     }
 
@@ -732,17 +733,19 @@ if (!hostExists) {
             android.graphics.drawable.GradientDrawable()
 
         background.setColor(
-            Color.rgb(245, 245, 245)
+            Color.rgb(241, 245, 239)
         )
 
         background.setStroke(
             2,
-            Color.LTGRAY
+            Color.rgb(221, 230, 220)
         )
 
         background.cornerRadius = 18f
 
         card.background = background
+
+        GameTheme.apply(card)
 
         val cardParams =
             LinearLayout.LayoutParams(
