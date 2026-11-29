@@ -66,293 +66,80 @@ class JoinGameActivity : Activity() {
     }
 
     private fun buildScreen() {
+        ElegantUi.prepare(this)
+        val (scrollView, layout) = ElegantUi.page(this)
 
-        val scrollView =
-            ScrollView(this)
+        layout.addView(ElegantUi.header(this) { finish() })
+        layout.addView(ElegantUi.intro(
+            this,
+            "Find your game.",
+            "Join a friend's room with a code or explore games waiting for players."
+        ))
 
-        val layout =
-            LinearLayout(this)
+        layout.addView(ElegantUi.section(this, "01", "Join with a game code"), ElegantUi.params(this, 2))
+        val codeCard = ElegantUi.card(this)
+        codeCard.addView(ElegantUi.label(this, "GAME CODE"))
+        val codeInput = EditText(this).apply {
+            hint = "Enter 6-digit game code"
+            textSize = 16f
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            filters = arrayOf(InputFilter.LengthFilter(6))
+        }
+        ElegantUi.styleInput(this, codeInput)
+        codeCard.addView(codeInput)
 
-        layout.orientation =
-            LinearLayout.VERTICAL
+        codeCard.addView(ElegantUi.label(this, "PASSWORD (IF REQUIRED)"))
+        val passwordInput = EditText(this).apply {
+            hint = "Enter password"
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        ElegantUi.styleInput(this, passwordInput)
+        codeCard.addView(passwordInput)
 
-        layout.setPadding(
-            24,
-            24,
-            24,
-            40
-        )
+        codeCard.addView(ElegantUi.label(this, "YOUR NAME"))
+        val nameInput = EditText(this).apply {
+            hint = "Up to 7 letters or numbers"
+            setSingleLine(true)
+            filters = arrayOf(PlayerNameInputFilter())
+        }
+        ElegantUi.styleInput(this, nameInput)
+        codeCard.addView(nameInput)
 
-        scrollView.addView(layout)
-
-        // TITLE
-        val title =
-            TextView(this)
-
-        title.text =
-            "Join Game"
-
-        title.textSize =
-            28f
-
-        title.gravity =
-            Gravity.CENTER
-
-        title.setTextColor(
-            Color.BLACK
-        )
-
-        layout.addView(title)
-
-        // ENTER GAME CODE SECTION
-        val codeSectionTitle =
-            TextView(this)
-
-        codeSectionTitle.text =
-            "JOIN WITH GAME CODE"
-
-        codeSectionTitle.textSize =
-            20f
-
-        codeSectionTitle.setTypeface(
-            null,
-            android.graphics.Typeface.BOLD
-        )
-
-        codeSectionTitle.setPadding(
-            0,
-            30,
-            0,
-            10
-        )
-
-        layout.addView(codeSectionTitle)
-
-        // GAME CODE
-        val codeTitle =
-            TextView(this)
-
-        codeTitle.text =
-            "Game Code"
-
-        codeTitle.textSize =
-            20f
-
-        codeTitle.setPadding(
-            0,
-            15,
-            0,
-            10
-        )
-
-        layout.addView(codeTitle)
-
-        val codeInput =
-            EditText(this)
-
-        codeInput.hint =
-            "Enter 6-digit game code"
-
-        codeInput.textSize =
-            20f
-
-        codeInput.setSingleLine(true)
-
-        codeInput.inputType =
-            InputType.TYPE_CLASS_NUMBER
-
-        codeInput.filters =
-            arrayOf(InputFilter.LengthFilter(6))
-
-        layout.addView(codeInput)
-
-        // PASSWORD
-        val passwordTitle =
-            TextView(this)
-
-        passwordTitle.text =
-            "Password (if required)"
-
-        passwordTitle.textSize =
-            20f
-
-        passwordTitle.setPadding(
-            0,
-            25,
-            0,
-            10
-        )
-
-        layout.addView(passwordTitle)
-
-        val passwordInput =
-            EditText(this)
-
-        passwordInput.hint =
-            "Enter password"
-
-        passwordInput.textSize =
-            20f
-
-        passwordInput.setSingleLine(true)
-
-        passwordInput.inputType =
-            InputType.TYPE_CLASS_TEXT or
-                InputType.TYPE_TEXT_VARIATION_PASSWORD
-
-        layout.addView(passwordInput)
-
-        // PLAYER NAME
-        val nameTitle =
-            TextView(this)
-
-        nameTitle.text =
-            "Your Name (up to 7 letters or numbers)"
-
-        nameTitle.textSize =
-            20f
-
-        nameTitle.setPadding(
-            0,
-            25,
-            0,
-            10
-        )
-
-        layout.addView(nameTitle)
-
-        val nameInput =
-            EditText(this)
-
-        nameInput.hint =
-            "Name (up to 7 letters or numbers)"
-
-        nameInput.textSize =
-            20f
-
-        nameInput.setSingleLine(true)
-
-        nameInput.filters =
-            arrayOf(PlayerNameInputFilter())
-
-        layout.addView(nameInput)
-
-        // JOIN BUTTON
-        val joinButton =
-            Button(this)
-
-        joinButton.text =
-            "JOIN GAME"
-
-        joinButton.textSize =
-            18f
-
-        layout.addView(
-            joinButton,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
-
+        val joinButton = Button(this).apply { text = "Join game  →" }
+        ElegantUi.styleButton(this, joinButton, true)
+        codeCard.addView(joinButton, ElegantUi.params(this, 18))
         joinButton.setOnClickListener {
-
-            val gameCode =
-                codeInput.text
-                    .toString()
-                    .trim()
-
-            val enteredPassword =
-                passwordInput.text
-                    .toString()
-                    .trim()
-
-            val playerName =
-                nameInput.text
-                    .toString()
-                    .trim()
-
             joinByCode(
-                gameCode = gameCode,
-                enteredPassword = enteredPassword,
-                playerName = playerName,
+                gameCode = codeInput.text.toString().trim(),
+                enteredPassword = passwordInput.text.toString().trim(),
+                playerName = nameInput.text.toString().trim(),
                 joinButton = joinButton
             )
         }
+        layout.addView(codeCard, ElegantUi.params(this, 10))
 
-        // PUBLIC GAMES SECTION
-        val publicTitle =
-            TextView(this)
+        layout.addView(ElegantUi.section(this, "02", "Public games"), ElegantUi.params(this, 26))
+        val publicCard = ElegantUi.card(this)
+        publicCard.addView(ElegantUi.text(
+            this,
+            "Browse rooms that are currently waiting for players.",
+            13f,
+            ElegantUi.body
+        ))
+        refreshButton = Button(this).apply { text = "Refresh public games" }
+        ElegantUi.styleButton(this, refreshButton, false)
+        publicCard.addView(refreshButton, ElegantUi.params(this, 14))
+        refreshButton.setOnClickListener { listenToPublicGames() }
 
-        publicTitle.text =
-            "PUBLIC GAMES"
-
-        publicTitle.textSize =
-            22f
-
-        publicTitle.setTypeface(
-            null,
-            android.graphics.Typeface.BOLD
-        )
-
-        publicTitle.setPadding(
-            0,
-            40,
-            0,
-            5
-        )
-
-        layout.addView(publicTitle)
-
-        val publicDescription =
-            TextView(this)
-
-        publicDescription.text =
-            "Browse games that are currently waiting for players."
-
-        publicDescription.textSize =
-            16f
-
-        publicDescription.setPadding(
-            0,
-            0,
-            0,
-            10
-        )
-
-        layout.addView(publicDescription)
-
-        refreshButton =
-            Button(this)
-
-        refreshButton.text =
-            "REFRESH PUBLIC GAMES"
-
-        refreshButton.textSize =
-            16f
-
-        layout.addView(refreshButton)
-
-        refreshButton.setOnClickListener {
-            listenToPublicGames()
+        publicGamesContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, ElegantUi.dp(this@JoinGameActivity, 8), 0, 0)
         }
+        publicCard.addView(publicGamesContainer)
+        layout.addView(publicCard, ElegantUi.params(this, 10))
 
-        publicGamesContainer =
-            LinearLayout(this)
-
-        publicGamesContainer.orientation =
-            LinearLayout.VERTICAL
-
-        publicGamesContainer.setPadding(
-            0,
-            10,
-            0,
-            20
-        )
-
-        layout.addView(publicGamesContainer)
-
-        GameTheme.apply(scrollView)
         setContentView(scrollView)
     }
 
