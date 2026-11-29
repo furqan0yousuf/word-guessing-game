@@ -2,10 +2,13 @@ package com.wordguessing.game
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
-import android.widget.Button
+import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 class OnlineMultiplayerActivity : Activity() {
@@ -16,67 +19,99 @@ class OnlineMultiplayerActivity : Activity() {
     }
 
     private fun createScreen() {
-        val layout = LinearLayout(this)
-        layout.orientation = LinearLayout.VERTICAL
-        layout.gravity = Gravity.CENTER
-        layout.setPadding(24, 24, 24, 24)
+        ElegantUi.prepare(this)
+        val (scrollView, content) = ElegantUi.page(this)
 
-        // TITLE
-        val title = TextView(this)
-        title.text = "Online Multiplayer"
-        title.textSize = 28f
-        title.gravity = Gravity.CENTER
-        layout.addView(title)
+        content.addView(ElegantUi.header(this) { finish() })
 
-        // CREATE A GAME
-        val createButton = Button(this)
-        createButton.text = "Create a Game"
-        createButton.textSize = 18f
+        content.addView(ElegantUi.intro(
+            this,
+            "Play together,\nwherever you are.",
+            "Create a room, join friends, or find a public game."
+        ))
 
-        createButton.setOnClickListener {
-            startActivity(
-                Intent(
-                    this,
-                    CreateGameActivity::class.java
-                )
-            )
+        content.addView(ElegantUi.section(this, "01", "Choose how to play"), ElegantUi.params(this, 2))
+
+        content.addView(actionCard(
+            "01",
+            "Create a game",
+            "Set up a room and invite other players.",
+            ElegantUi.sage
+        ) {
+            startActivity(Intent(this, CreateGameActivity::class.java))
+        }, ElegantUi.params(this, 12))
+
+        content.addView(actionCard(
+            "02",
+            "Join with a code",
+            "Enter a game code to join a friend's room.",
+            android.graphics.Color.rgb(238, 240, 229)
+        ) {
+            startActivity(Intent(this, JoinGameActivity::class.java))
+        }, ElegantUi.params(this, 12))
+
+        content.addView(actionCard(
+            "03",
+            "Browse public games",
+            "Find an open room and jump into the game.",
+            android.graphics.Color.rgb(230, 239, 233)
+        ) {
+            startActivity(Intent(this, JoinGameActivity::class.java))
+        }, ElegantUi.params(this, 12))
+
+        content.addView(ElegantUi.text(
+            this,
+            "GOOD WORDS. GREAT COMPANY.",
+            10f,
+            ElegantUi.body,
+            Typeface.BOLD
+        ).apply {
+            letterSpacing = 0.13f
+            gravity = Gravity.CENTER
+            setPadding(0, ElegantUi.dp(this@OnlineMultiplayerActivity, 34), 0, 0)
+        })
+
+        setContentView(scrollView)
+    }
+
+    private fun actionCard(
+        number: String,
+        title: String,
+        description: String,
+        iconColor: Int,
+        onClick: () -> Unit
+    ): LinearLayout {
+        val card = ElegantUi.card(this, 15).apply {
+            isClickable = true
+            isFocusable = true
         }
-
-        layout.addView(createButton)
-
-        // JOIN A GAME
-        val joinButton = Button(this)
-        joinButton.text = "Join a Game"
-        joinButton.textSize = 18f
-
-        joinButton.setOnClickListener {
-            startActivity(
-                Intent(
-                    this,
-                    JoinGameActivity::class.java
-                )
-            )
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-
-        layout.addView(joinButton)
-
-        // BROWSE PUBLIC GAMES
-        val publicButton = Button(this)
-        publicButton.text = "Browse Public Games"
-        publicButton.textSize = 18f
-
-        publicButton.setOnClickListener {
-            startActivity(
-                Intent(
-                    this,
-                    JoinGameActivity::class.java
-                )
-            )
+        val icon = ElegantUi.text(this, number, 14f, ElegantUi.forest, Typeface.BOLD).apply {
+            gravity = Gravity.CENTER
+            background = ElegantUi.rounded(this@OnlineMultiplayerActivity, iconColor, 13)
         }
+        row.addView(icon, LinearLayout.LayoutParams(
+            ElegantUi.dp(this, 48),
+            ElegantUi.dp(this, 48)
+        ))
 
-        layout.addView(publicButton)
-
-        GameTheme.apply(layout)
-        setContentView(layout)
+        val labels = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(ElegantUi.dp(this@OnlineMultiplayerActivity, 13), 0, ElegantUi.dp(this@OnlineMultiplayerActivity, 6), 0)
+        }
+        labels.addView(ElegantUi.text(this, title, 16f, ElegantUi.forest, Typeface.BOLD))
+        labels.addView(ElegantUi.text(this, description, 12f, ElegantUi.body).apply {
+            setPadding(0, ElegantUi.dp(this@OnlineMultiplayerActivity, 5), 0, 0)
+        })
+        row.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(ElegantUi.text(this, "›", 28f, ElegantUi.body).apply {
+            gravity = Gravity.CENTER
+        })
+        card.addView(row)
+        card.setOnClickListener { onClick() }
+        return card
     }
 }
