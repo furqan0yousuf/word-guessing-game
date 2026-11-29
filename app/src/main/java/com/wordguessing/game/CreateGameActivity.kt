@@ -586,6 +586,7 @@ class CreateGameActivity : Activity() {
             }
         }
 
+        GameTheme.apply(scrollView)
         setContentView(scrollView)
     }
 
