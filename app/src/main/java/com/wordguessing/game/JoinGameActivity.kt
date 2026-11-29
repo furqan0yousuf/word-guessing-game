@@ -1042,7 +1042,7 @@ joinButton.setOnClickListener {
         }
 
         dialog.show()
-        GameTheme.styleDialog(dialog).also { GameTheme.styleDialog(it) }
+        GameTheme.styleDialog(dialog)
     }
 
     private fun authenticateAndJoinPublicGame(
