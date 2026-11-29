@@ -413,6 +413,7 @@ leaveButton.setOnClickListener {
     confirmLeaveGame()
 }
 
+        GameTheme.apply(scrollView)
         setContentView(scrollView)
     }
 
