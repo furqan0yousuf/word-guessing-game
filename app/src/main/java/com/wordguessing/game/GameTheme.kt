@@ -113,14 +113,20 @@ object GameTheme {
     fun styleDialog(dialog: AlertDialog) {
         dialog.window?.setBackgroundDrawable(
             GradientDrawable().apply {
-                setColor(ivory)
+                setColor(ElegantUi.background)
                 setCornerRadius(dp(dialog.context, 20).toFloat())
-                setStroke(dp(dialog.context, 1), border)
+                setStroke(dp(dialog.context, 1), ElegantUi.border)
             }
         )
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(forest)
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(muted)
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(accent)
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.let {
+            ElegantUi.styleButton(dialog.context, it, true)
+        }
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.let {
+            ElegantUi.styleButton(dialog.context, it, false)
+        }
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.let {
+            ElegantUi.styleButton(dialog.context, it, false)
+        }
     }
 
     private fun dp(view: View, value: Int): Int =
