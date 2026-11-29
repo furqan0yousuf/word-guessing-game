@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.InputFilter
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -174,12 +175,13 @@ class PlayerSetupActivity : Activity() {
                 letterSpacing = 0.10f
             })
             val nameInput = EditText(this).apply {
-                hint = "Enter player $i name"
+                hint = "Name (up to 7 letters or numbers)"
                 tag = "player$i"
                 textSize = 15f
                 setTextColor(forestColor)
                 setHintTextColor(bodyColor)
                 setSingleLine(true)
+                filters = arrayOf(PlayerNameInputFilter())
                 background = roundedBackground(backgroundColor, dp(11)).also {
                     it.setStroke(dp(1), borderColor)
                 }
@@ -206,10 +208,10 @@ class PlayerSetupActivity : Activity() {
                 Toast.makeText(this, "Please enter a name for every player.", Toast.LENGTH_SHORT).show()
                 return
             }
-            if (!WordSafety.isAllowedWord(name)) {
-                input?.error = "Choose an appropriate name."
+            if (!WordSafety.isValidPlayerName(name)) {
+                input?.error = "Use 1–7 lowercase letters or numbers only."
                 input?.requestFocus()
-                Toast.makeText(this, "That player name is not allowed. Please choose another name.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Use 1–7 letters or numbers only, and choose an appropriate name.", Toast.LENGTH_SHORT).show()
                 return
             }
 
