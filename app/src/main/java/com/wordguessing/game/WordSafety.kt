@@ -57,6 +57,10 @@ object WordSafety {
         "PORN"
     )
 
+    fun isValidPlayerName(value: String): Boolean {
+        return value.matches(Regex("[a-z0-9]{1,7}")) && isAllowedWord(value)
+    }
+
     fun isAllowedWord(value: String): Boolean {
         val normalized = value.uppercase()
             .replace('0', 'O')
