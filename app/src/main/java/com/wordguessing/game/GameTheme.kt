@@ -24,6 +24,7 @@ object GameTheme {
     val paleSage = Color.rgb(241, 245, 239)
     val border = Color.rgb(221, 230, 220)
     val accent = Color.rgb(111, 138, 116)
+    val softRed = Color.rgb(181, 104, 104)
 
     fun apply(root: View) {
         root.setBackgroundColor(ivory)
@@ -68,17 +69,45 @@ object GameTheme {
 
         val fill = if (secondary) sage else forest
         val text = if (secondary) forest else Color.WHITE
-        val shape = GradientDrawable().apply {
-            setColor(fill)
-            setCornerRadius(dp(button, 14).toFloat())
-            setStroke(dp(button, 1), if (secondary) border else forest)
-        }
-
-        button.background = shape
-        button.setTextColor(text)
-        button.setPadding(dp(button, 18), dp(button, 12), dp(button, 18), dp(button, 12))
+        setRoundedButton(button, fill, text, 14, 12)
         button.isAllCaps = false
         button.minHeight = dp(button, 48)
+    }
+
+    fun styleActionButton(button: Button, enabled: Boolean) {
+        setRoundedButton(
+            button,
+            if (enabled) forest else sage,
+            if (enabled) Color.WHITE else muted,
+            14,
+            12
+        )
+    }
+
+    fun styleLetterButton(button: Button, guessed: Boolean) {
+        setRoundedButton(
+            button,
+            if (guessed) softRed else accent,
+            Color.WHITE,
+            10,
+            5
+        )
+    }
+
+    private fun setRoundedButton(
+        button: Button,
+        fill: Int,
+        text: Int,
+        radius: Int,
+        verticalPadding: Int
+    ) {
+        button.background = GradientDrawable().apply {
+            setColor(fill)
+            setCornerRadius(dp(button, radius).toFloat())
+            setStroke(dp(button, 1), border)
+        }
+        button.setTextColor(text)
+        button.setPadding(dp(button, 8), dp(button, verticalPadding), dp(button, 8), dp(button, verticalPadding))
     }
 
     fun styleDialog(dialog: AlertDialog) {
