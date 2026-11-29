@@ -1629,7 +1629,7 @@ gameReference()
                 leaveGame()
             }
             .setCancelable(false)
-            .show().also { GameTheme.styleDialog(it) }
+            .show()
     }
 
     private fun readGuessedLetters(
@@ -3746,7 +3746,7 @@ private fun setWordDisplayText(displayText: String) {
         }
 
         dialog.show()
-        GameTheme.styleDialog(dialog).also { GameTheme.styleDialog(it) }
+        GameTheme.styleDialog(dialog)
     }
 
     private fun resumeNormalTimer() {
@@ -4230,7 +4230,7 @@ private fun setWordDisplayText(displayText: String) {
         }
 
         dialog.show()
-        GameTheme.styleDialog(dialog).also { GameTheme.styleDialog(it) }
+        GameTheme.styleDialog(dialog)
     }
 
     private fun submitFinalGuess(
@@ -4498,7 +4498,7 @@ private fun setWordDisplayText(displayText: String) {
         }
 
         dialog.show()
-        GameTheme.styleDialog(dialog).also { GameTheme.styleDialog(it) }
+        GameTheme.styleDialog(dialog)
     }
 
     private fun requestContinueGame() {
@@ -4881,7 +4881,7 @@ private fun setWordDisplayText(displayText: String) {
                     "Waiting",
                     null
                 )
-                .show().also { GameTheme.styleDialog(it) }
+                .show()
 
             return
         }
@@ -4956,7 +4956,7 @@ private fun setWordDisplayText(displayText: String) {
                         this,
                         "Choose a Word Master first.",
                         Toast.LENGTH_SHORT
-                    ).show().also { GameTheme.styleDialog(it) }
+                    ).show()
 
                     return@setOnClickListener
                 }
@@ -5074,7 +5074,7 @@ private fun setWordDisplayText(displayText: String) {
         }
 
         dialog.show()
-        GameTheme.styleDialog(dialog).also { GameTheme.styleDialog(it) }
+        GameTheme.styleDialog(dialog)
     }
 
     private fun chooseNextWordMaster():
@@ -5314,7 +5314,7 @@ private fun setWordDisplayText(displayText: String) {
             ) { _, _ ->
                 leaveGame()
             }
-            .show().also { GameTheme.styleDialog(it) }
+            .show()
     }
 
     private fun leaveGame() {
