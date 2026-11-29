@@ -216,8 +216,7 @@ class CreateGameActivity : Activity() {
                     this,
                     "Please enter your name.",
                     Toast.LENGTH_SHORT
-                )
-        ElegantUi.styleSpinner(this, nextMasterSpinner).show()
+                ).show()
                 return@setOnClickListener
             }
 
