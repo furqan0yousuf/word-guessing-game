@@ -743,9 +743,8 @@ if (!hostExists) {
 
         background.cornerRadius = 18f
 
-        card.background = background
-
         GameTheme.apply(card)
+        card.background = background
 
         val cardParams =
             LinearLayout.LayoutParams(
@@ -1043,6 +1042,7 @@ joinButton.setOnClickListener {
         }
 
         dialog.show()
+        GameTheme.styleDialog(dialog).also { GameTheme.styleDialog(it) }
     }
 
     private fun authenticateAndJoinPublicGame(
