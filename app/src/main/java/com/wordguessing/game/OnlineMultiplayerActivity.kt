@@ -76,6 +76,7 @@ class OnlineMultiplayerActivity : Activity() {
 
         layout.addView(publicButton)
 
+        GameTheme.apply(layout)
         setContentView(layout)
     }
 }
