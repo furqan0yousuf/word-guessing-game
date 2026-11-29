@@ -815,7 +815,7 @@ private fun confirmLeaveGame() {
                 .setPositiveButton("Leave") { _, _ ->
                     leaveGame()
                 }
-                .show()
+                .show().also { GameTheme.styleDialog(it) }
         }
         .addOnFailureListener {
             Toast.makeText(
