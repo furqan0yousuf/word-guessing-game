@@ -1359,7 +1359,7 @@ gameReference()
                 leaveGame()
             }
             .setCancelable(false)
-            .show()
+            .show().also { GameTheme.styleDialog(it) }
     }
 
     private fun readGuessedLetters(
@@ -4586,7 +4586,7 @@ private fun setWordDisplayText(displayText: String) {
                     "Waiting",
                     null
                 )
-                .show()
+                .show().also { GameTheme.styleDialog(it) }
 
             return
         }
@@ -5019,7 +5019,7 @@ private fun setWordDisplayText(displayText: String) {
             ) { _, _ ->
                 leaveGame()
             }
-            .show()
+            .show().also { GameTheme.styleDialog(it) }
     }
 
     private fun leaveGame() {
