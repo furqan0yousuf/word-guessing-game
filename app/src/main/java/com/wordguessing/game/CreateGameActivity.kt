@@ -43,6 +43,7 @@ class CreateGameActivity : Activity() {
         hostCard.addView(ElegantUi.label(this, "YOUR NAME"))
         val nameInput = EditText(this).apply {
             hint = "Name (up to 7 letters or numbers)"
+            setSingleLine(true)
             filters = arrayOf(PlayerNameInputFilter())
         }
         ElegantUi.styleInput(this, nameInput)
