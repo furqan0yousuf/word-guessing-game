@@ -2,119 +2,77 @@ package com.wordguessing.game
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
-import android.widget.Button
+import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 class OnlineGameActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ElegantUi.prepare(this)
 
-        val layout = LinearLayout(this)
-        layout.orientation = LinearLayout.VERTICAL
-        layout.setPadding(24, 24, 24, 24)
+        val (scrollView, content) = ElegantUi.page(this)
+        content.addView(ElegantUi.header(this) { finish() })
+        content.addView(ElegantUi.intro(
+            this,
+            "Play online.",
+            "Bring everyone into the same room and enjoy a word challenge together."
+        ))
 
-        val title = TextView(this)
-        title.text = "Online Game"
-        title.textSize = 28f
-        title.gravity = Gravity.CENTER
-        title.setTextColor(Color.BLACK)
+        content.addView(actionCard("Create a game", "Set the rules and invite your friends.") {
+            startActivity(Intent(this, CreateGameActivity::class.java))
+        }, ElegantUi.params(this, 10))
 
-        layout.addView(title)
+        content.addView(actionCard("Join a game", "Enter a room code to join a friend.") {
+            startActivity(Intent(this, JoinGameActivity::class.java))
+        }, ElegantUi.params(this, 12))
 
-        val createButton = Button(this)
-        createButton.text = "Create Game"
-        createButton.textSize = 18f
-
-        layout.addView(
-            createButton,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
-
-        val joinButton = Button(this)
-        joinButton.text = "Join Game"
-        joinButton.textSize = 18f
-
-        layout.addView(
-            joinButton,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
-
-        val rulesButton = Button(this)
-        rulesButton.text = "Game Rules"
-        rulesButton.textSize = 18f
-
-        layout.addView(
-            rulesButton,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
-
-        createButton.setOnClickListener {
-            startActivity(
-                Intent(
-                    this,
-                    CreateGameActivity::class.java
-                )
-            )
-        }
-
-        joinButton.setOnClickListener {
-            startActivity(
-                Intent(
-                    this,
-                    JoinGameActivity::class.java
-                )
-            )
-        }
-
-        rulesButton.setOnClickListener {
+        content.addView(actionCard("Game rules", "See how online multiplayer works.") {
             showRules()
-        }
+        }, ElegantUi.params(this, 12))
 
-        GameTheme.apply(layout)
-        setContentView(layout)
+        setContentView(scrollView)
+    }
+
+    private fun actionCard(title: String, description: String, onClick: () -> Unit): LinearLayout {
+        val card = ElegantUi.card(this, 15).apply {
+            isClickable = true
+            isFocusable = true
+        }
+        card.addView(ElegantUi.text(this, title, 16f, ElegantUi.forest, android.graphics.Typeface.BOLD))
+        card.addView(ElegantUi.text(this, description, 12f, ElegantUi.body).apply {
+            setPadding(0, ElegantUi.dp(this@OnlineGameActivity, 5), 0, 0)
+        })
+        card.setOnClickListener { onClick() }
+        return card
     }
 
     private fun showRules() {
-
         android.app.AlertDialog.Builder(this)
             .setTitle("Online Game Rules")
             .setMessage(
                 """
-                • 2 to 4 players
+                • 2 to 4 active players
 
-                • Host creates the game
+                • The host creates the game and chooses the settings.
 
-                • Players join using a game code
+                • Players can join with a game code or browse public rooms.
 
-                • Random Word:
-                  Everyone plays.
+                • Random Word: everyone plays.
 
-                • Manual Word:
-                  The Word Master chooses the word.
-                  The Word Master does not play that round.
+                • Manual Word: the Word Master chooses the word and does not play that round.
 
                 • The player who guesses the whole word wins the round.
 
-                • The host can choose the game settings.
-
-                • The next Word Master can be selected according to the game settings.
+                • The next Word Master is selected according to the game settings.
                 """.trimIndent()
             )
-            .setPositiveButton("OK", null)
-            .show()
+            .setPositiveButton("Got it", null)
+            .show().also { GameTheme.styleDialog(it) }
     }
 }
