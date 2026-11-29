@@ -84,6 +84,7 @@ class OnlineGameActivity : Activity() {
             showRules()
         }
 
+        GameTheme.apply(layout)
         setContentView(layout)
     }
 
