@@ -176,6 +176,7 @@ class CreateGameActivity : Activity() {
         ElegantUi.styleSpinner(this, roomCapacitySpinner)
         ElegantUi.styleSpinner(this, playersSpinner)
         nextMasterSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, nextMasterOptions)
+        ElegantUi.styleSpinner(this, nextMasterSpinner)
         advancedLayout.addView(nextMasterSpinner)
 
         val defaultButton = Button(this).apply { text = "Use default settings" }
