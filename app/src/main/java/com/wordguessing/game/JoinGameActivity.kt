@@ -691,8 +691,13 @@ if (!hostExists) {
 
         ElegantUi.styleButton(this, joinButton, true)
 
-        card.addView(joinButton)
-
+        card.addView(
+            joinButton,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
 
 joinButton.setOnClickListener {
     Toast.makeText(
