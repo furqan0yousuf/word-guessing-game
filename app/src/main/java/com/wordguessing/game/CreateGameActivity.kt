@@ -2,7 +2,7 @@ package com.wordguessing.game
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
 import android.text.InputFilter
 import android.view.Gravity
@@ -18,7 +18,6 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
-
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.FirebaseDatabase
 
@@ -29,310 +28,139 @@ class CreateGameActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ElegantUi.prepare(this)
+        val (scrollView, layout) = ElegantUi.page(this)
 
-        val scrollView = ScrollView(this)
+        layout.addView(ElegantUi.header(this) { finish() })
+        layout.addView(ElegantUi.intro(
+            this,
+            "Set up your room.",
+            "Choose who can join and how your game will be played."
+        ))
 
-        val layout = LinearLayout(this)
-        layout.orientation = LinearLayout.VERTICAL
-        layout.setPadding(24, 24, 24, 40)
-        scrollView.addView(layout)
+        layout.addView(ElegantUi.section(this, "01", "Host & room access"), ElegantUi.params(this, 2))
+        val hostCard = ElegantUi.card(this)
+        hostCard.addView(ElegantUi.label(this, "YOUR NAME"))
+        val nameInput = EditText(this).apply {
+            hint = "Name (up to 7 letters or numbers)"
+            filters = arrayOf(PlayerNameInputFilter())
+        }
+        ElegantUi.styleInput(this, nameInput)
+        hostCard.addView(nameInput)
 
-        // TITLE
-        val title = TextView(this)
-        title.text = "Create Game"
-        title.textSize = 28f
-        title.gravity = Gravity.CENTER
-        title.setTextColor(Color.BLACK)
-        layout.addView(title)
-
-        // YOUR NAME
-        val nameTitle = TextView(this)
-        nameTitle.text = "Your Name (up to 7 letters or numbers)"
-        nameTitle.textSize = 20f
-        nameTitle.setPadding(0, 30, 0, 10)
-        layout.addView(nameTitle)
-
-        val nameInput = EditText(this)
-        nameInput.hint = "Enter your name"
-        nameInput.textSize = 20f
-        nameInput.setSingleLine(true)
-        nameInput.filters = arrayOf(PlayerNameInputFilter())
-        layout.addView(nameInput)
-
-        // ROOM TYPE
-        val roomTypeTitle = TextView(this)
-        roomTypeTitle.text = "Game Visibility"
-        roomTypeTitle.textSize = 20f
-        roomTypeTitle.setPadding(0, 30, 0, 10)
-        layout.addView(roomTypeTitle)
-
-        val roomTypeGroup = RadioGroup(this)
-        roomTypeGroup.orientation = RadioGroup.VERTICAL
-
-        val publicRadio = RadioButton(this)
-        publicRadio.text = "Public Game"
-        publicRadio.textSize = 18f
-        publicRadio.id = View.generateViewId()
-
-        val privateRadio = RadioButton(this)
-        privateRadio.text = "Private Game"
-        privateRadio.textSize = 18f
-        privateRadio.id = View.generateViewId()
-
+        hostCard.addView(ElegantUi.label(this, "GAME VISIBILITY"))
+        val roomTypeGroup = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
+        val publicRadio = RadioButton(this).apply {
+            text = "Public game"
+            textSize = 14f
+            id = View.generateViewId()
+            setTextColor(ElegantUi.forest)
+            buttonTintList = android.content.res.ColorStateList.valueOf(ElegantUi.forest)
+        }
+        val privateRadio = RadioButton(this).apply {
+            text = "Private game"
+            textSize = 14f
+            id = View.generateViewId()
+            setTextColor(ElegantUi.forest)
+            buttonTintList = android.content.res.ColorStateList.valueOf(ElegantUi.forest)
+        }
         roomTypeGroup.addView(publicRadio)
         roomTypeGroup.addView(privateRadio)
-
-        // Default = Public Game
         publicRadio.isChecked = true
-        layout.addView(roomTypeGroup)
+        hostCard.addView(roomTypeGroup)
 
-        // PRIVATE PASSWORD
-        val passwordLayout = LinearLayout(this)
-        passwordLayout.orientation = LinearLayout.VERTICAL
-        passwordLayout.visibility = View.GONE
-        layout.addView(passwordLayout)
-
-        val passwordTitle = TextView(this)
-        passwordTitle.text = "Private Game Password"
-        passwordTitle.textSize = 20f
-        passwordTitle.setPadding(0, 15, 0, 10)
-        passwordLayout.addView(passwordTitle)
-
-        val passwordInput = EditText(this)
-        passwordInput.hint = "Enter password"
-        passwordInput.textSize = 20f
-        passwordInput.setSingleLine(true)
+        val passwordLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        passwordLayout.addView(ElegantUi.label(this, "PRIVATE GAME PASSWORD"))
+        val passwordInput = EditText(this).apply {
+            hint = "Enter a password"
+            setSingleLine(true)
+        }
+        ElegantUi.styleInput(this, passwordInput)
         passwordLayout.addView(passwordInput)
-
+        hostCard.addView(passwordLayout)
         roomTypeGroup.setOnCheckedChangeListener { _, checkedId ->
-            passwordLayout.visibility =
-                if (checkedId == privateRadio.id) {
-                    View.VISIBLE
-                } else {
-                    View.GONE
-                }
+            passwordLayout.visibility = if (checkedId == privateRadio.id) View.VISIBLE else View.GONE
+        }
+        layout.addView(hostCard, ElegantUi.params(this, 10))
+
+        layout.addView(ElegantUi.section(this, "02", "Room capacity"), ElegantUi.params(this, 24))
+        val capacityCard = ElegantUi.card(this)
+        val playersTitle = ElegantUi.label(this, "MAXIMUM ACTIVE PLAYERS")
+        capacityCard.addView(playersTitle)
+        val playersSpinner = Spinner(this)
+        val playerOptions = arrayOf("2 Players", "3 Players", "4 Players")
+        playersSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, playerOptions)
+        capacityCard.addView(playersSpinner)
+
+        capacityCard.addView(ElegantUi.label(this, "MAXIMUM ROOM PLAYERS"))
+        val roomCapacitySpinner = Spinner(this)
+        val roomCapacityOptions = arrayOf("4 People", "5 People", "6 People", "7 People", "8 People", "9 People", "10 People")
+        roomCapacitySpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, roomCapacityOptions)
+        roomCapacitySpinner.setSelection(0)
+        capacityCard.addView(roomCapacitySpinner)
+
+        capacityCard.addView(ElegantUi.label(this, "WAITING PLAYER WHOLE-WORD GUESSES"))
+        val waitingGuessesSpinner = Spinner(this)
+        val waitingGuessOptions = arrayOf("1 Guess", "2 Guesses", "3 Guesses", "4 Guesses", "5 Guesses")
+        waitingGuessesSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, waitingGuessOptions)
+        waitingGuessesSpinner.setSelection(1)
+        capacityCard.addView(waitingGuessesSpinner)
+        layout.addView(capacityCard, ElegantUi.params(this, 10))
+
+        layout.addView(ElegantUi.section(this, "03", "Word & category"), ElegantUi.params(this, 24))
+        val wordCard = ElegantUi.card(this)
+        wordCard.addView(ElegantUi.label(this, "WORD SELECTION"))
+        val wordSelectionSpinner = Spinner(this)
+        val wordSelectionOptions = arrayOf("Random Word", "Manual Word")
+        wordSelectionSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, wordSelectionOptions)
+        wordCard.addView(wordSelectionSpinner)
+
+        val manualWordInput = EditText(this).apply {
+            hint = "Enter the word"
+            setSingleLine(true)
+            visibility = View.GONE
+        }
+        ElegantUi.styleInput(this, manualWordInput)
+        wordCard.addView(manualWordInput)
+        wordSelectionSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                manualWordInput.visibility = if (position == 1) View.VISIBLE else View.GONE
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
 
-        // MAXIMUM ACTIVE PLAYERS
-        val playersTitle = TextView(this)
-        playersTitle.text = "Maximum Active Players"
-        playersTitle.textSize = 20f
-        playersTitle.setPadding(0, 30, 0, 10)
-        layout.addView(playersTitle)
-
-        val playersSpinner = Spinner(this)
-        val playerOptions = arrayOf(
-            "2 Players",
-            "3 Players",
-            "4 Players"
-        )
-
-        playersSpinner.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            playerOptions
-        )
-        layout.addView(playersSpinner)
-
-        // MAXIMUM ROOM PLAYERS
-        val roomCapacityTitle = TextView(this)
-        roomCapacityTitle.text = "Maximum Room Players"
-        roomCapacityTitle.textSize = 20f
-        roomCapacityTitle.setPadding(0, 25, 0, 10)
-        layout.addView(roomCapacityTitle)
-
-        val roomCapacitySpinner = Spinner(this)
-        val roomCapacityOptions = arrayOf(
-            "4 People",
-            "5 People",
-            "6 People",
-            "7 People",
-            "8 People",
-            "9 People",
-            "10 People"
-        )
-
-        roomCapacitySpinner.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            roomCapacityOptions
-        )
-        roomCapacitySpinner.setSelection(0)
-        layout.addView(roomCapacitySpinner)
-
-        // WAITING PLAYER GUESSES
-        val waitingGuessesTitle = TextView(this)
-        waitingGuessesTitle.text = "Waiting Player Whole-Word Guesses"
-        waitingGuessesTitle.textSize = 20f
-        waitingGuessesTitle.setPadding(0, 25, 0, 10)
-        layout.addView(waitingGuessesTitle)
-
-        val waitingGuessesSpinner = Spinner(this)
-        val waitingGuessOptions = arrayOf(
-            "1 Guess",
-            "2 Guesses",
-            "3 Guesses",
-            "4 Guesses",
-            "5 Guesses"
-        )
-
-        waitingGuessesSpinner.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            waitingGuessOptions
-        )
-        waitingGuessesSpinner.setSelection(1)
-        layout.addView(waitingGuessesSpinner)
-
-        // WORD SELECTION
-        val wordSelectionTitle = TextView(this)
-        wordSelectionTitle.text = "WORD SELECTION"
-        wordSelectionTitle.textSize = 18f
-        wordSelectionTitle.setTypeface(
-            null,
-            android.graphics.Typeface.BOLD
-        )
-        wordSelectionTitle.setPadding(0, 30, 0, 10)
-        layout.addView(wordSelectionTitle)
-
-        val wordSelectionSpinner = Spinner(this)
-        val wordSelectionOptions = arrayOf(
-            "Random Word",
-            "Manual Word"
-        )
-
-        wordSelectionSpinner.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            wordSelectionOptions
-        )
-        layout.addView(wordSelectionSpinner)
-
-        // MANUAL WORD
-        val manualWordInput = EditText(this)
-        manualWordInput.hint = "Enter the word"
-        manualWordInput.textSize = 20f
-        manualWordInput.setSingleLine(true)
-        manualWordInput.visibility = View.GONE
-        layout.addView(manualWordInput)
-
-        wordSelectionSpinner.onItemSelectedListener =
-            object : AdapterView.OnItemSelectedListener {
-
-                override fun onItemSelected(
-                    parent: AdapterView<*>?,
-                    view: View?,
-                    position: Int,
-                    id: Long
-                ) {
-                    manualWordInput.visibility =
-                        if (position == 1) {
-                            View.VISIBLE
-                        } else {
-                            View.GONE
-                        }
-                }
-
-                override fun onNothingSelected(
-                    parent: AdapterView<*>?
-                ) {
-                }
-            }
-
-        // CATEGORY
-        val categoryTitle = TextView(this)
-        categoryTitle.text = "CATEGORY"
-        categoryTitle.textSize = 18f
-        categoryTitle.setTypeface(
-            null,
-            android.graphics.Typeface.BOLD
-        )
-        categoryTitle.setPadding(0, 25, 0, 10)
-        layout.addView(categoryTitle)
-
+        wordCard.addView(ElegantUi.label(this, "CATEGORY"))
         val categorySpinner = Spinner(this)
-        val categoryOptions = arrayOf(
-            "Random",
-            "Animals",
-            "Food",
-            "Places",
-            "Sports",
-            "Movies",
-            "Things"
-        )
+        val categoryOptions = arrayOf("Random", "Animals", "Food", "Places", "Sports", "Movies", "Things")
+        categorySpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, categoryOptions)
+        wordCard.addView(categorySpinner)
+        layout.addView(wordCard, ElegantUi.params(this, 10))
 
-        categorySpinner.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            categoryOptions
-        )
-        layout.addView(categorySpinner)
+        layout.addView(ElegantUi.section(this, "04", "Advanced settings"), ElegantUi.params(this, 24))
+        val advancedCard = ElegantUi.card(this)
+        val advancedButton = Button(this).apply { text = "Show advanced settings" }
+        ElegantUi.styleButton(this, advancedButton, false)
+        advancedCard.addView(advancedButton)
+        val advancedLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(0, ElegantUi.dp(this@CreateGameActivity, 8), 0, 0)
+        }
+        advancedCard.addView(advancedLayout)
 
-        // ADVANCED SETTINGS BUTTON
-        val advancedButton = Button(this)
-        advancedButton.text = "ADVANCED SETTINGS"
-        advancedButton.textSize = 17f
-        layout.addView(advancedButton)
-
-        val advancedLayout = LinearLayout(this)
-        advancedLayout.orientation = LinearLayout.VERTICAL
-        advancedLayout.visibility = View.GONE
-        layout.addView(advancedLayout)
-
-        // TIME PER TURN
-        val timeTitle = TextView(this)
-        timeTitle.text = "Time per Turn"
-        timeTitle.textSize = 20f
-        timeTitle.setPadding(0, 20, 0, 10)
-        advancedLayout.addView(timeTitle)
-
+        advancedLayout.addView(ElegantUi.label(this, "TIME PER TURN"))
         val timeSpinner = Spinner(this)
-        val timeOptions = arrayOf(
-            "20 Seconds",
-            "30 Seconds",
-            "45 Seconds",
-            "60 Seconds",
-            "Unlimited"
-        )
-
-        timeSpinner.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            timeOptions
-        )
+        val timeOptions = arrayOf("20 Seconds", "30 Seconds", "45 Seconds", "60 Seconds", "Unlimited")
+        timeSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, timeOptions)
         advancedLayout.addView(timeSpinner)
 
-        // TOTAL TURNS
-        val turnsTitle = TextView(this)
-        turnsTitle.text = "Total Turns"
-        turnsTitle.textSize = 20f
-        turnsTitle.setPadding(0, 20, 0, 10)
-        advancedLayout.addView(turnsTitle)
-
+        advancedLayout.addView(ElegantUi.label(this, "TOTAL TURNS"))
         val turnsSpinner = Spinner(this)
-        val turnsOptions = arrayOf(
-            "Unlimited",
-            "5 Turns",
-            "10 Turns",
-            "15 Turns",
-            "20 Turns",
-            "30 Turns"
-        )
-
-        turnsSpinner.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            turnsOptions
-        )
+        val turnsOptions = arrayOf("Unlimited", "5 Turns", "10 Turns", "15 Turns", "20 Turns", "30 Turns")
+        turnsSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, turnsOptions)
         advancedLayout.addView(turnsSpinner)
 
-        // NEXT WORD MASTER
-        val nextMasterTitle = TextView(this)
-        nextMasterTitle.text = "Next Word Master"
-        nextMasterTitle.textSize = 20f
-        nextMasterTitle.setPadding(0, 20, 0, 10)
-        advancedLayout.addView(nextMasterTitle)
-
+        advancedLayout.addView(ElegantUi.label(this, "NEXT WORD MASTER"))
         val nextMasterSpinner = Spinner(this)
         val nextMasterOptions = arrayOf(
             "Same Word Master",
@@ -340,58 +168,33 @@ class CreateGameActivity : Activity() {
             "Host chooses Word Master",
             "Winner chooses Word Master"
         )
-
-        nextMasterSpinner.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            nextMasterOptions
-        )
+        nextMasterSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, nextMasterOptions)
         advancedLayout.addView(nextMasterSpinner)
 
-        // DEFAULT SETTINGS BUTTON
-        val defaultButton = Button(this)
-        defaultButton.text = "Use Default Settings"
-        defaultButton.textSize = 16f
-        advancedLayout.addView(defaultButton)
-
+        val defaultButton = Button(this).apply { text = "Use default settings" }
+        ElegantUi.styleButton(this, defaultButton, false)
+        advancedLayout.addView(defaultButton, ElegantUi.params(this, 14))
         advancedButton.setOnClickListener {
-            if (advancedLayout.visibility == View.GONE) {
-                advancedLayout.visibility = View.VISIBLE
-                advancedButton.text = "HIDE ADVANCED SETTINGS"
-            } else {
-                advancedLayout.visibility = View.GONE
-                advancedButton.text = "ADVANCED SETTINGS"
-            }
+            val showing = advancedLayout.visibility == View.VISIBLE
+            advancedLayout.visibility = if (showing) View.GONE else View.VISIBLE
+            advancedButton.text = if (showing) "Show advanced settings" else "Hide advanced settings"
         }
-
         defaultButton.setOnClickListener {
             timeSpinner.setSelection(0)
             turnsSpinner.setSelection(0)
             nextMasterSpinner.setSelection(1)
-
-            Toast.makeText(
-                this,
-                "Default settings restored.",
-                Toast.LENGTH_SHORT
-            ).show()
+            Toast.makeText(this, "Default settings restored.", Toast.LENGTH_SHORT).show()
         }
+        layout.addView(advancedCard, ElegantUi.params(this, 10))
 
-        // CREATE GAME
-        val createButton = Button(this)
-        createButton.text = "CREATE GAME & JOIN"
-        createButton.textSize = 18f
-        createButton.setPadding(0, 20, 0, 20)
-        layout.addView(createButton)
+        val createButton = Button(this).apply { text = "Create game & join  →" }
+        ElegantUi.styleButton(this, createButton, true)
+        layout.addView(createButton, ElegantUi.params(this, 26))
 
-        // BACK
-        val backButton = Button(this)
-        backButton.text = "BACK"
-        backButton.textSize = 18f
-        layout.addView(backButton)
-
-        backButton.setOnClickListener {
-            finish()
-        }
+        val backButton = Button(this).apply { text = "Back" }
+        ElegantUi.styleButton(this, backButton, false)
+        layout.addView(backButton, ElegantUi.params(this, 10))
+        backButton.setOnClickListener { finish() }
 
         createButton.setOnClickListener {
 
@@ -586,7 +389,6 @@ class CreateGameActivity : Activity() {
             }
         }
 
-        GameTheme.apply(scrollView)
         setContentView(scrollView)
     }
 
