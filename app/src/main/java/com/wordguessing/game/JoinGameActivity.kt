@@ -743,7 +743,6 @@ if (!hostExists) {
 
         background.cornerRadius = 18f
 
-        GameTheme.apply(card)
         card.background = background
 
         val cardParams =
@@ -913,6 +912,9 @@ joinButton.setOnClickListener {
         requiresPassword = hasPassword
     )
 }
+
+        GameTheme.apply(card)
+        card.background = background
     }
 
     private fun showPublicGameJoinDialog(
