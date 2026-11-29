@@ -58,7 +58,7 @@ object ElegantUi {
             typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             setTextColor(forest)
             gravity = Gravity.CENTER
-            background = rounded(context, sage, 14)
+            this.background = rounded(context, sage, 14)
             isClickable = true
             isFocusable = true
             setOnClickListener { onBack() }
