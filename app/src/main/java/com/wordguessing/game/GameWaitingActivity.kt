@@ -233,187 +233,87 @@ class GameWaitingActivity : Activity() {
     }
 
     private fun buildScreen() {
-        val scrollView = ScrollView(this)
+        ElegantUi.prepare(this)
+        val (scrollView, layout) = ElegantUi.page(this)
 
-        val layout = LinearLayout(this)
-        layout.orientation = LinearLayout.VERTICAL
+        layout.addView(ElegantUi.header(this) { confirmLeaveGame() })
+        layout.addView(ElegantUi.intro(
+            this,
+            "Your room is ready.",
+            "Share the code with friends and get everyone together."
+        ))
 
-        layout.setPadding(24, 24, 24, 40)
-        scrollView.addView(layout)
-
-        // TITLE
-        val title = TextView(this)
-        title.text = "Game Waiting Room"
-        title.textSize = 28f
-        title.gravity = Gravity.CENTER
-        title.setTextColor(Color.BLACK)
-
-        layout.addView(title)
-
-        // GAME CODE
-        val codeTitle = TextView(this)
-        codeTitle.text = "Game Code"
-        codeTitle.textSize = 20f
-        codeTitle.setPadding(0, 30, 0, 5)
-
-        layout.addView(codeTitle)
-
-        val codeText = TextView(this)
-        codeText.text = gameCode
-        codeText.textSize = 30f
-        codeText.gravity = Gravity.CENTER
-
-        codeText.setTypeface(
-            null,
-            android.graphics.Typeface.BOLD
-        )
-
-        layout.addView(codeText)
-
-        // COPY BUTTON
-        val copyButton = Button(this)
-        copyButton.text = "COPY GAME CODE"
-        copyButton.textSize = 16f
-
-        layout.addView(copyButton)
-
+        layout.addView(ElegantUi.section(this, "01", "Invite players"), ElegantUi.params(this, 2))
+        val inviteCard = ElegantUi.card(this)
+        inviteCard.addView(ElegantUi.label(this, "GAME CODE"))
+        val codeText = ElegantUi.text(this, gameCode, 30f, ElegantUi.forest, android.graphics.Typeface.BOLD).apply {
+            gravity = android.view.Gravity.CENTER
+            letterSpacing = 0.16f
+            setPadding(0, ElegantUi.dp(this@GameWaitingActivity, 8), 0, ElegantUi.dp(this@GameWaitingActivity, 10))
+        }
+        inviteCard.addView(codeText)
+        val copyButton = Button(this).apply { text = "Copy game code" }
+        ElegantUi.styleButton(this, copyButton, false)
+        inviteCard.addView(copyButton)
         copyButton.setOnClickListener {
-            val clipboard = getSystemService(
-                CLIPBOARD_SERVICE
-            ) as ClipboardManager
-
-            val clip = ClipData.newPlainText(
-                "Game Code",
-                gameCode
-            )
-
-            clipboard.setPrimaryClip(clip)
-
-            Toast.makeText(
-                this,
-                "Game code copied.",
-                Toast.LENGTH_SHORT
-            ).show()
+            val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("Game Code", gameCode))
+            Toast.makeText(this, "Game code copied.", Toast.LENGTH_SHORT).show()
         }
+        layout.addView(inviteCard, ElegantUi.params(this, 10))
 
-        // GAME ROOM SUMMARY
-        val roomTitle = TextView(this)
-        roomTitle.text = "GAME ROOM"
-        roomTitle.textSize = 20f
-
-        roomTitle.setTypeface(
-            null,
-            android.graphics.Typeface.BOLD
-        )
-
-        roomTitle.setPadding(0, 30, 0, 10)
-        layout.addView(roomTitle)
-
-        joinedTitle = TextView(this)
-        joinedTitle.textSize = 19f
-
-        joinedTitle.setTypeface(
-            null,
-            android.graphics.Typeface.BOLD
-        )
-
-        layout.addView(joinedTitle)
-
-        activeTitle = TextView(this)
-        activeTitle.textSize = 18f
-        activeTitle.setPadding(0, 5, 0, 0)
-
-        layout.addView(activeTitle)
-
-        waitingTitle = TextView(this)
-        waitingTitle.textSize = 18f
-        waitingTitle.setPadding(0, 5, 0, 10)
-
-        layout.addView(waitingTitle)
-
-        // PLAYERS
-        val playersHeading = TextView(this)
-        playersHeading.text = "Players"
-        playersHeading.textSize = 20f
-
-        playersHeading.setTypeface(
-            null,
-            android.graphics.Typeface.BOLD
-        )
-
-        playersHeading.setPadding(0, 20, 0, 10)
-        layout.addView(playersHeading)
-
-        playersText = TextView(this)
-        playersText.textSize = 18f
-
-        layout.addView(playersText)
-
-        // GAME SETTINGS
-        val settingsTitle = TextView(this)
-        settingsTitle.text = "Game Settings"
-        settingsTitle.textSize = 20f
-
-        settingsTitle.setTypeface(
-            null,
-            android.graphics.Typeface.BOLD
-        )
-
-        settingsTitle.setPadding(0, 30, 0, 10)
-        layout.addView(settingsTitle)
-
-        val settingsText = TextView(this)
-        settingsText.textSize = 17f
-        settingsText.text = buildSettingsText()
-
-        layout.addView(settingsText)
-
-        // RULE TEXT
-        val ruleText = TextView(this)
-        ruleText.textSize = 16f
-        ruleText.setPadding(0, 25, 0, 15)
-
-        ruleText.text =
-            "Players marked Active participate in the current game. " +
-            "Players marked Waiting are in the Game Room and will " +
-            "be able to participate in future rounds."
-
-        layout.addView(ruleText)
-
-        // STATUS
-        statusText = TextView(this)
-        statusText.textSize = 18f
-        statusText.gravity = Gravity.CENTER
-        statusText.setPadding(0, 15, 0, 15)
-
-        layout.addView(statusText)
-
-        // START BUTTON
-        startButton = Button(this)
-        startButton.text = "START GAME"
-        startButton.textSize = 18f
-
-        startButton.visibility =
-            if (isHost) View.VISIBLE else View.GONE
-
-        layout.addView(startButton)
-
-        startButton.setOnClickListener {
-            startGame()
+        layout.addView(ElegantUi.section(this, "02", "Room status"), ElegantUi.params(this, 24))
+        val roomCard = ElegantUi.card(this)
+        joinedTitle = ElegantUi.text(this, "", 16f, ElegantUi.forest, android.graphics.Typeface.BOLD)
+        roomCard.addView(joinedTitle)
+        activeTitle = ElegantUi.text(this, "", 14f, ElegantUi.body).apply {
+            setPadding(0, ElegantUi.dp(this@GameWaitingActivity, 7), 0, 0)
         }
+        roomCard.addView(activeTitle)
+        waitingTitle = ElegantUi.text(this, "", 14f, ElegantUi.body).apply {
+            setPadding(0, ElegantUi.dp(this@GameWaitingActivity, 4), 0, 0)
+        }
+        roomCard.addView(waitingTitle)
+        roomCard.addView(ElegantUi.label(this, "PLAYERS"))
+        playersText = ElegantUi.text(this, "", 15f, ElegantUi.forest)
+        roomCard.addView(playersText)
+        layout.addView(roomCard, ElegantUi.params(this, 10))
 
-        // LEAVE BUTTON
-        val leaveButton = Button(this)
-        leaveButton.text = "LEAVE GAME"
-        leaveButton.textSize = 18f
+        layout.addView(ElegantUi.section(this, "03", "Game settings"), ElegantUi.params(this, 24))
+        val settingsCard = ElegantUi.card(this)
+        val settingsText = ElegantUi.text(this, buildSettingsText(), 14f, ElegantUi.body)
+        settingsText.setLineSpacing(ElegantUi.dp(this, 4).toFloat(), 1f)
+        settingsCard.addView(settingsText)
+        val ruleText = ElegantUi.text(
+            this,
+            "Players marked Active participate in the current game. Players marked Waiting are in the room and can participate in future rounds.",
+            12f,
+            ElegantUi.body
+        ).apply {
+            setPadding(0, ElegantUi.dp(this@GameWaitingActivity, 14), 0, 0)
+        }
+        settingsCard.addView(ruleText)
+        layout.addView(settingsCard, ElegantUi.params(this, 10))
 
-        layout.addView(leaveButton)
+        statusText = ElegantUi.text(this, "", 14f, ElegantUi.forest, android.graphics.Typeface.BOLD).apply {
+            gravity = android.view.Gravity.CENTER
+            setPadding(ElegantUi.dp(this@GameWaitingActivity, 8), ElegantUi.dp(this@GameWaitingActivity, 14), ElegantUi.dp(this@GameWaitingActivity, 8), ElegantUi.dp(this@GameWaitingActivity, 14))
+        }
+        layout.addView(statusText, ElegantUi.params(this, 12))
 
-leaveButton.setOnClickListener {
-    confirmLeaveGame()
-}
+        startButton = Button(this).apply {
+            text = "Start game  →"
+            visibility = if (isHost) View.VISIBLE else View.GONE
+        }
+        ElegantUi.styleButton(this, startButton, true)
+        layout.addView(startButton, ElegantUi.params(this, 8))
+        startButton.setOnClickListener { startGame() }
 
-        GameTheme.apply(scrollView)
+        val leaveButton = Button(this).apply { text = "Leave game" }
+        ElegantUi.styleButton(this, leaveButton, false)
+        layout.addView(leaveButton, ElegantUi.params(this, 10))
+        leaveButton.setOnClickListener { confirmLeaveGame() }
+
         setContentView(scrollView)
     }
 
