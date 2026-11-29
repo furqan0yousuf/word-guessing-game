@@ -32,16 +32,16 @@ object GameTheme {
 
     private fun styleTree(view: View) {
         when (view) {
+            is RadioButton -> {
+                view.setTextColor(forest)
+                view.buttonTintList = ColorStateList.valueOf(accent)
+            }
             is Button -> styleButton(view)
             is EditText -> {
                 view.setTextColor(forest)
                 view.setHintTextColor(muted)
                 view.backgroundTintList = ColorStateList.valueOf(accent)
                 view.setPadding(dp(view, 12), dp(view, 10), dp(view, 12), dp(view, 10))
-            }
-            is RadioButton -> {
-                view.setTextColor(forest)
-                view.buttonTintList = ColorStateList.valueOf(accent)
             }
             is Spinner -> {
                 view.backgroundTintList = ColorStateList.valueOf(accent)
