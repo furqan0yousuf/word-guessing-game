@@ -207,7 +207,7 @@ class JoinGameActivity : Activity() {
             TextView(this)
 
         nameTitle.text =
-            "Your Name (maximum 10 characters)"
+            "Your Name (up to 7 letters or numbers)"
 
         nameTitle.textSize =
             20f
@@ -940,7 +940,7 @@ joinButton.setOnClickListener {
         nameInput.setSingleLine(true)
 
         nameInput.filters =
-            arrayOf(InputFilter.LengthFilter(10))
+            arrayOf(PlayerNameInputFilter())
 
         dialogLayout.addView(nameInput)
 
@@ -1013,7 +1013,7 @@ joinButton.setOnClickListener {
                     return@setOnClickListener
                 }
 
-                if (!WordSafety.isAllowedWord(playerName)) {
+                if (!WordSafety.isValidPlayerName(playerName)) {
                     nameInput.error = "Use 1–7 lowercase letters or numbers only."
                     return@setOnClickListener
                 }
