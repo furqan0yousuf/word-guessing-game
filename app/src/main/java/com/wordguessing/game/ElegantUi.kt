@@ -35,7 +35,7 @@ object ElegantUi {
 
     fun page(context: Context): Pair<ScrollView, LinearLayout> {
         val scroll = ScrollView(context).apply {
-            setBackgroundColor(background)
+            setBackgroundColor(ElegantUi.background)
             isFillViewport = true
             clipToPadding = false
         }
