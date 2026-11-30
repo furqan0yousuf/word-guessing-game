@@ -36,7 +36,10 @@ object AdsManager {
     private var interstitialAd: InterstitialAd? = null
     private var isLoadingInterstitial = false
 
-    fun requestConsentAndInitialize(activity: Activity) {
+    fun requestConsentAndInitialize(
+        activity: Activity,
+        onConsentFlowComplete: (() -> Unit)? = null
+    ) {
         val consentInformation =
             UserMessagingPlatform.getConsentInformation(activity)
 
@@ -48,11 +51,13 @@ object AdsManager {
             {
                 UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) {
                     initializeIfAllowed(activity)
+                    onConsentFlowComplete?.invoke()
                 }
             },
             {
                 // A previously stored consent decision may still allow ads.
                 initializeIfAllowed(activity)
+                onConsentFlowComplete?.invoke()
             }
         )
     }
@@ -77,7 +82,7 @@ object AdsManager {
         val consentInformation =
             UserMessagingPlatform.getConsentInformation(activity)
 
-        if (!consentInformation.canRequestAds()) {
+        if (!consentInformation.canRequestAds() || !sdkReady) {
             return
         }
 
