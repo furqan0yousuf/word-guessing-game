@@ -2,6 +2,7 @@ package com.wordguessing.game
 
 import android.app.Activity
 import android.content.Context
+import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import com.google.android.gms.ads.AdError
@@ -27,6 +28,7 @@ object AdsManager {
 
     private const val PREFS_NAME = "word_guessing_ads"
     private const val KEY_COMPLETED_WORDS = "completed_words"
+    private const val KEY_ADS_REMOVED = "ads_removed"
     private const val WORDS_PER_INTERSTITIAL = 7
 
     private const val TEST_BANNER_ID = "ca-app-pub-3940256099942544/6300978111"
@@ -99,8 +101,27 @@ object AdsManager {
         }
     }
 
+    fun areAdsRemoved(context: Context): Boolean {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_ADS_REMOVED, false)
+    }
+
+    fun setAdsRemoved(context: Context, removed: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_ADS_REMOVED, removed)
+            .apply()
+    }
+
     fun createBanner(activity: Activity, container: LinearLayout) {
         container.removeAllViews()
+
+        if (areAdsRemoved(activity)) {
+            container.visibility = View.GONE
+            return
+        }
+
+        container.visibility = View.VISIBLE
 
         val consentInformation =
             UserMessagingPlatform.getConsentInformation(activity)
@@ -140,11 +161,17 @@ object AdsManager {
         activity: Activity,
         onContinue: () -> Unit
     ) {
+        if (areAdsRemoved(activity)) {
+            onContinue()
+            return
+        }
         recordCompletedWord(activity)
         showIfDue(activity, onContinue)
     }
 
     fun recordCompletedWord(context: Context) {
+        if (areAdsRemoved(context)) return
+
         val preferences =
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val completedWords =
@@ -160,7 +187,7 @@ object AdsManager {
         gameCode: String,
         roundNumber: Int
     ) {
-        if (gameCode.isBlank() || roundNumber <= 0) return
+        if (areAdsRemoved(context) || gameCode.isBlank() || roundNumber <= 0) return
 
         val preferences =
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -182,6 +209,11 @@ object AdsManager {
         activity: Activity,
         onContinue: () -> Unit
     ) {
+        if (areAdsRemoved(activity)) {
+            onContinue()
+            return
+        }
+
         val completedWords = activity
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getInt(KEY_COMPLETED_WORDS, 0)
