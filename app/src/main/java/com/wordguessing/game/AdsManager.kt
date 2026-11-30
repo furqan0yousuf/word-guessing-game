@@ -50,29 +50,37 @@ object AdsManager {
             parameters,
             {
                 UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) {
-                    initializeIfAllowed(activity)
-                    onConsentFlowComplete?.invoke()
+                    initializeIfAllowed(activity, onConsentFlowComplete)
                 }
             },
             {
                 // A previously stored consent decision may still allow ads.
-                initializeIfAllowed(activity)
-                onConsentFlowComplete?.invoke()
+                initializeIfAllowed(activity, onConsentFlowComplete)
             }
         )
     }
 
-    private fun initializeIfAllowed(context: Context) {
+    private fun initializeIfAllowed(
+        context: Context,
+        onReady: (() -> Unit)? = null
+    ) {
         val consentInformation =
             UserMessagingPlatform.getConsentInformation(context)
 
-        if (!consentInformation.canRequestAds() || sdkReady) {
+        if (!consentInformation.canRequestAds()) {
+            onReady?.invoke()
+            return
+        }
+
+        if (sdkReady) {
+            onReady?.invoke()
             return
         }
 
         MobileAds.initialize(context) {
             sdkReady = true
             loadInterstitial(context.applicationContext)
+            onReady?.invoke()
         }
     }
 
