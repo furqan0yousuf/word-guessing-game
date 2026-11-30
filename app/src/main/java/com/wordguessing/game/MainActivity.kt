@@ -221,10 +221,12 @@ class MainActivity : Activity() {
 
         setContentView(root)
 
-        BillingManager.start(this) {
-            runOnUiThread {
-                billingReady = true
-                refreshBannerIfReady()
+        BillingManager.start(this) { message ->
+            if (message.isEmpty()) {
+                runOnUiThread {
+                    billingReady = true
+                    refreshBannerIfReady()
+                }
             }
         }
 
@@ -234,6 +236,20 @@ class MainActivity : Activity() {
                 refreshBannerIfReady()
                 if (AdsManager.isPrivacyOptionsRequired(this)) {
                     privacyOptions.visibility = View.VISIBLE
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::bannerContainer.isInitialized) {
+            BillingManager.start(this) { message ->
+                if (message.isEmpty()) {
+                    runOnUiThread {
+                        billingReady = true
+                        refreshBannerIfReady()
+                    }
                 }
             }
         }
