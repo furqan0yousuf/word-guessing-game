@@ -23,6 +23,7 @@ object BillingManager {
     const val REMOVE_ADS_PRODUCT_ID = "remove_ads"
 
     private var billingClient: BillingClient? = null
+    private var appContext: Context? = null
     private var productDetails: ProductDetails? = null
     private var connecting = false
     private var statusListener: ((String) -> Unit)? = null
@@ -59,10 +60,8 @@ object BillingManager {
     fun purchase(activity: Activity) {
         val client = getClient(activity)
         if (!client.isReady) {
-            start(activity) {
-                if (productDetails != null) launchPurchase(activity)
-                else statusListener?.invoke("The purchase option is not available yet. Please try again.")
-            }
+            start(activity)
+            statusListener?.invoke("Connecting to Google Play. Please tap Remove Ads again in a moment.")
             return
         }
 
@@ -94,6 +93,7 @@ object BillingManager {
     private fun getClient(context: Context): BillingClient {
         val existing = billingClient
         if (existing != null) return existing
+        appContext = context.applicationContext
 
         return BillingClient.newBuilder(context.applicationContext)
             .setListener { result, purchases ->
@@ -179,11 +179,9 @@ object BillingManager {
                     it.products.contains(REMOVE_ADS_PRODUCT_ID) &&
                         it.purchaseState == Purchase.PurchaseState.PURCHASED
                 }
-                AdsManager.setAdsRemoved(
-                    client.applicationContext,
-                    ownsRemoveAds
-                )
-                processPurchases(client.applicationContext, purchases)
+                val safeContext = appContext ?: return@queryPurchasesAsync
+                AdsManager.setAdsRemoved(safeContext, ownsRemoveAds)
+                processPurchases(safeContext, purchases)
                 if (showRestoreMessage) {
                     statusListener?.invoke(
                         if (ownsRemoveAds) "Your Remove Ads purchase has been restored."
