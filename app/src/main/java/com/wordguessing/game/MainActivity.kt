@@ -20,6 +20,7 @@ class MainActivity : Activity() {
     private val bodyColor = Color.rgb(105, 119, 108)
     private val sageColor = Color.rgb(226, 235, 224)
     private val borderColor = Color.rgb(229, 235, 227)
+    private lateinit var bannerContainer: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -155,7 +156,42 @@ class MainActivity : Activity() {
         content.addView(footer)
 
         scrollView.addView(content)
-        setContentView(scrollView)
+
+        bannerContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setMinimumHeight(dp(58))
+            setBackgroundColor(Color.WHITE)
+        }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(backgroundColor)
+        }
+        root.addView(
+            scrollView,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+        root.addView(
+            bannerContainer,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        setContentView(root)
+
+        AdsManager.requestConsentAndInitialize(this) {
+            if (!isFinishing && !isDestroyed) {
+                AdsManager.createBanner(this, bannerContainer)
+            }
+        }
     }
 
     private fun gameOption(
