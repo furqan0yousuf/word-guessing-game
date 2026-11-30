@@ -148,6 +148,10 @@ class RemoveAdsActivity : Activity() {
 
     private fun showStatus(message: String) {
         if (!::statusText.isInitialized) return
+        if (message == "PRICE_UPDATED") {
+            BillingManager.getPrice()?.let { priceText.text = it }
+            return
+        }
         statusText.text = message
         BillingManager.getPrice()?.let { priceText.text = it }
         updatePurchaseState()
