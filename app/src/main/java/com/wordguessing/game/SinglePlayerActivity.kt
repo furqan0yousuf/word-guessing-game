@@ -621,7 +621,11 @@ class SinglePlayerActivity : Activity() {
             .setTitle("🏆 YOU WIN!")
             .setMessage("You guessed $secretWord!")
             .setPositiveButton("Play Again") { _, _ ->
-                startNewRound()
+                AdsManager.recordCompletedWordAndShowIfDue(this) {
+                    if (!isFinishing && !isDestroyed) {
+                        startNewRound()
+                    }
+                }
             }
             .setNegativeButton("Exit") { _, _ ->
                 finish()
@@ -645,7 +649,11 @@ class SinglePlayerActivity : Activity() {
             .setTitle("Game Over")
             .setMessage("The word was:\n\n$secretWord")
             .setPositiveButton("Play Again") { _, _ ->
-                startNewRound()
+                AdsManager.recordCompletedWordAndShowIfDue(this) {
+                    if (!isFinishing && !isDestroyed) {
+                        startNewRound()
+                    }
+                }
             }
             .setNegativeButton("Exit") { _, _ ->
                 finish()
