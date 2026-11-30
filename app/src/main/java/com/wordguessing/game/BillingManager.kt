@@ -136,6 +136,8 @@ object BillingManager {
             onComplete?.invoke()
             if (productDetails == null) {
                 statusListener?.invoke("Remove Ads will appear here once the product is set up in Google Play.")
+            } else {
+                statusListener?.invoke("PRICE_UPDATED")
             }
         }
     }
