@@ -65,7 +65,7 @@ class RemoveAdsActivity : Activity() {
             15f,
             BODY_COLOR,
             Typeface.NORMAL
-        })
+        ))
 
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
