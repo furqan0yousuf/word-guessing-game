@@ -182,6 +182,7 @@ object BillingManager {
                 val safeContext = appContext ?: return@queryPurchasesAsync
                 AdsManager.setAdsRemoved(safeContext, ownsRemoveAds)
                 processPurchases(safeContext, purchases)
+                statusListener?.invoke("")
                 if (showRestoreMessage) {
                     statusListener?.invoke(
                         if (ownsRemoveAds) "Your Remove Ads purchase has been restored."
