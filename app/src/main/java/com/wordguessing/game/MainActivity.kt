@@ -21,6 +21,8 @@ class MainActivity : Activity() {
     private val sageColor = Color.rgb(226, 235, 224)
     private val borderColor = Color.rgb(229, 235, 227)
     private lateinit var bannerContainer: LinearLayout
+    private var consentReady = false
+    private var billingReady = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -219,13 +221,27 @@ class MainActivity : Activity() {
 
         setContentView(root)
 
+        BillingManager.start(this) {
+            runOnUiThread {
+                billingReady = true
+                refreshBannerIfReady()
+            }
+        }
+
         AdsManager.requestConsentAndInitialize(this) {
             if (!isFinishing && !isDestroyed) {
-                AdsManager.createBanner(this, bannerContainer)
+                consentReady = true
+                refreshBannerIfReady()
                 if (AdsManager.isPrivacyOptionsRequired(this)) {
                     privacyOptions.visibility = View.VISIBLE
                 }
             }
+        }
+    }
+
+    private fun refreshBannerIfReady() {
+        if (consentReady && billingReady && ::bannerContainer.isInitialized) {
+            AdsManager.createBanner(this, bannerContainer)
         }
     }
 
