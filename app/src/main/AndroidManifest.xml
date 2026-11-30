@@ -16,6 +16,10 @@
             android:value="ca-app-pub-3940256099942544~3347511713" />
 
         <activity
+            android:name=".RemoveAdsActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".MainActivity"
             android:exported="true">
 
