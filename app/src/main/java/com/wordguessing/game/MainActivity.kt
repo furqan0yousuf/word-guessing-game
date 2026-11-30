@@ -153,6 +153,22 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(18), 0, 0)
         })
+        val privacyOptions = textView(
+            "Privacy choices",
+            12f,
+            bodyColor,
+            Typeface.BOLD
+        ).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, 0)
+            visibility = View.GONE
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                AdsManager.showPrivacyOptions(this@MainActivity)
+            }
+        }
+        footer.addView(privacyOptions)
         content.addView(footer)
 
         scrollView.addView(content)
@@ -190,6 +206,9 @@ class MainActivity : Activity() {
         AdsManager.requestConsentAndInitialize(this) {
             if (!isFinishing && !isDestroyed) {
                 AdsManager.createBanner(this, bannerContainer)
+                if (AdsManager.isPrivacyOptionsRequired(this)) {
+                    privacyOptions.visibility = View.VISIBLE
+                }
             }
         }
     }
