@@ -1504,6 +1504,18 @@ setWordDisplayText(testWord.uppercase())
         resultText: TextView,
         nextWordButton: Button
     ) {
+        AdsManager.recordCompletedWordAndShowIfDue(this) {
+            if (!isFinishing && !isDestroyed) {
+                startNextRoundAfterAd(parent, resultText, nextWordButton)
+            }
+        }
+    }
+
+    private fun startNextRoundAfterAd(
+        parent: LinearLayout,
+        resultText: TextView,
+        nextWordButton: Button
+    ) {
 
         parent.removeView(
             resultText
