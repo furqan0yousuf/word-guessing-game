@@ -140,15 +140,51 @@ object AdsManager {
         activity: Activity,
         onContinue: () -> Unit
     ) {
-        val preferences =
-            activity.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        recordCompletedWord(activity)
+        showIfDue(activity, onContinue)
+    }
 
+    fun recordCompletedWord(context: Context) {
+        val preferences =
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val completedWords =
             preferences.getInt(KEY_COMPLETED_WORDS, 0) + 1
 
         preferences.edit()
             .putInt(KEY_COMPLETED_WORDS, completedWords)
             .apply()
+    }
+
+    fun recordOnlineCompletedWordOnce(
+        context: Context,
+        gameCode: String,
+        roundNumber: Int
+    ) {
+        if (gameCode.isBlank() || roundNumber <= 0) return
+
+        val preferences =
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val lastRoundKey = "online_last_round_$gameCode"
+        val lastCountedRound = preferences.getInt(lastRoundKey, 0)
+
+        if (roundNumber <= lastCountedRound) return
+
+        val completedWords =
+            preferences.getInt(KEY_COMPLETED_WORDS, 0) + 1
+
+        preferences.edit()
+            .putInt(lastRoundKey, roundNumber)
+            .putInt(KEY_COMPLETED_WORDS, completedWords)
+            .apply()
+    }
+
+    fun showIfDue(
+        activity: Activity,
+        onContinue: () -> Unit
+    ) {
+        val completedWords = activity
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getInt(KEY_COMPLETED_WORDS, 0)
 
         if (completedWords < WORDS_PER_INTERSTITIAL) {
             onContinue()
