@@ -149,10 +149,15 @@ object BillingManager {
             statusListener?.invoke("The purchase option is not available for this Google Play account.")
             return
         }
+        val offerToken = offer.offerToken
+        if (offerToken.isNullOrBlank()) {
+            statusListener?.invoke("Google Play did not provide a valid purchase offer. Please try again later.")
+            return
+        }
 
         val productParams = BillingFlowParams.ProductDetailsParams.newBuilder()
             .setProductDetails(details)
-            .setOfferToken(offer.offerToken)
+            .setOfferToken(offerToken)
             .build()
 
         val flowParams = BillingFlowParams.newBuilder()
