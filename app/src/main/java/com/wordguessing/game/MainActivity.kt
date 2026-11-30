@@ -153,6 +153,22 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(18), 0, 0)
         })
+
+        val removeAds = textView(
+            "Remove Ads",
+            13f,
+            forestColor,
+            Typeface.BOLD
+        ).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(16), dp(18), dp(8))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, RemoveAdsActivity::class.java))
+            }
+        }
+        footer.addView(removeAds)
         val privacyOptions = textView(
             "Privacy choices",
             12f,
