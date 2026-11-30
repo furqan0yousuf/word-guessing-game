@@ -160,39 +160,61 @@ class RemoveAdsActivity : Activity() {
         }
     }
 
-    private fun actionButton(label: String, outlined: Boolean = false): TextView =
-        textView(label, 15f, if (outlined) forestColor else Color.WHITE, Typeface.BOLD).apply {
-            gravity = Gravity.CENTER
-            background = rounded(if (outlined) Color.WHITE else forestColor, 15).also {
-                if (outlined) it.setStroke(dp(1), borderColor)
-            }
-            isClickable = true
-            isFocusable = true
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+    private fun actionButton(label: String, outlined: Boolean = false): TextView {
+        val button = textView(
+            label,
+            15f,
+            if (outlined) forestColor else Color.WHITE,
+            Typeface.BOLD
+        )
+        val buttonBackground = rounded(
+            if (outlined) Color.WHITE else forestColor,
+            15
+        )
+        if (outlined) {
+            buttonBackground.setStroke(dp(1), borderColor)
         }
-
-    private fun textView(value: String, size: Float, color: Int, style: Int): TextView =
-        TextView(this).apply {
-            text = value
-            textSize = size
-            setTextColor(color)
-            typeface = Typeface.create("sans-serif", style)
-            includeFontPadding = true
-        }
-
-    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radius).toFloat()
+        button.gravity = Gravity.CENTER
+        button.background = buttonBackground
+        button.isClickable = true
+        button.isFocusable = true
+        button.setPadding(dp(16), dp(16), dp(16), dp(16))
+        return button
     }
 
-    private fun cardBackground() = rounded(Color.WHITE, 18).also {
-        it.setStroke(dp(1), borderColor)
+    private fun textView(value: String, size: Float, color: Int, style: Int): TextView {
+        val view = TextView(this@RemoveAdsActivity)
+        view.text = value
+        view.textSize = size
+        view.setTextColor(color)
+        view.typeface = Typeface.create("sans-serif", style)
+        view.includeFontPadding = true
+        return view
     }
 
-    private fun spaced(top: Int) = LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT,
-        LinearLayout.LayoutParams.WRAP_CONTENT
-    ).apply { topMargin = dp(top) }
+    private fun rounded(color: Int, radius: Int): GradientDrawable {
+        val drawable = GradientDrawable()
+        drawable.setColor(color)
+        drawable.cornerRadius = dp(radius).toFloat()
+        return drawable
+    }
 
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private fun cardBackground(): GradientDrawable {
+        val drawable = rounded(Color.WHITE, 18)
+        drawable.setStroke(dp(1), borderColor)
+        return drawable
+    }
+
+    private fun spaced(top: Int): LinearLayout.LayoutParams {
+        val params = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        params.topMargin = dp(top)
+        return params
+    }
+
+    private fun dp(value: Int): Int {
+        return (value * this@RemoveAdsActivity.resources.displayMetrics.density).toInt()
+    }
 }
