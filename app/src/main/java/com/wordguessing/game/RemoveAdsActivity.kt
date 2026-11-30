@@ -7,6 +7,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -24,7 +25,7 @@ class RemoveAdsActivity : Activity() {
 
     private lateinit var priceText: TextView
     private lateinit var statusText: TextView
-    private lateinit var buyButton: TextView
+    private lateinit var buyButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -95,6 +96,7 @@ class RemoveAdsActivity : Activity() {
             if (AdsManager.areAdsRemoved(this)) {
                 showStatus("Ads are already removed for this Google Play account.")
             } else {
+                showStatus("Connecting to Google Play…")
                 BillingManager.purchase(this)
             }
         }
@@ -102,6 +104,7 @@ class RemoveAdsActivity : Activity() {
 
         val restoreButton = actionButton("Restore Purchase", outlined = true)
         restoreButton.setOnClickListener {
+            showStatus("Checking purchases with Google Play…")
             BillingManager.restorePurchases(this)
         }
         content.addView(restoreButton, spaced(10))
@@ -162,13 +165,17 @@ class RemoveAdsActivity : Activity() {
         }
     }
 
-    private fun actionButton(label: String, outlined: Boolean = false): TextView {
-        val button = textView(
-            label,
-            15f,
-            if (outlined) FOREST_COLOR else Color.WHITE,
-            Typeface.BOLD
-        )
+    private fun actionButton(label: String, outlined: Boolean = false): Button {
+        val button = Button(this).apply {
+            text = label
+            textSize = 15f
+            setTextColor(if (outlined) FOREST_COLOR else Color.WHITE)
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            isAllCaps = false
+            minHeight = 0
+            minimumHeight = 0
+            stateListAnimator = null
+        }
         val buttonBackground = rounded(
             if (outlined) Color.WHITE else FOREST_COLOR,
             15
