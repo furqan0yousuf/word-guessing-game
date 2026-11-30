@@ -14,11 +14,13 @@ import android.widget.Toast
 
 class RemoveAdsActivity : Activity() {
 
-    private val backgroundColor = Color.rgb(247, 249, 245)
-    private val forestColor = Color.rgb(53, 75, 63)
-    private val bodyColor = Color.rgb(105, 119, 108)
-    private val sageColor = Color.rgb(226, 235, 224)
-    private val borderColor = Color.rgb(229, 235, 227)
+    companion object {
+        private val BACKGROUND_COLOR = Color.rgb(247, 249, 245)
+        private val FOREST_COLOR = Color.rgb(53, 75, 63)
+        private val BODY_COLOR = Color.rgb(105, 119, 108)
+        private val SAGE_COLOR = Color.rgb(226, 235, 224)
+        private val BORDER_COLOR = Color.rgb(229, 235, 227)
+    }
 
     private lateinit var priceText: TextView
     private lateinit var statusText: TextView
@@ -26,15 +28,15 @@ class RemoveAdsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = backgroundColor
-        window.navigationBarColor = backgroundColor
+        window.statusBarColor = BACKGROUND_COLOR
+        window.navigationBarColor = BACKGROUND_COLOR
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility =
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
                 View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
 
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(backgroundColor)
+            setBackgroundColor(BACKGROUND_COLOR)
             isFillViewport = true
         }
         val content = LinearLayout(this).apply {
@@ -42,9 +44,9 @@ class RemoveAdsActivity : Activity() {
             setPadding(dp(22), dp(22), dp(22), dp(28))
         }
 
-        val back = textView("‹", 30f, forestColor, Typeface.NORMAL).apply {
+        val back = textView("‹", 30f, FOREST_COLOR, Typeface.NORMAL).apply {
             gravity = Gravity.CENTER
-            background = rounded(sageColor, 14)
+            background = rounded(SAGE_COLOR, 14)
             isClickable = true
             isFocusable = true
             setOnClickListener { finish() }
@@ -54,14 +56,14 @@ class RemoveAdsActivity : Activity() {
         content.addView(textView(
             "A little less interruption.",
             28f,
-            forestColor,
+            FOREST_COLOR,
             Typeface.BOLD
         ).apply { setPadding(0, dp(34), 0, dp(8)) })
 
         content.addView(textView(
             "Enjoy Wordplay without banner or interstitial ads. One purchase removes ads permanently for your Google Play account.",
             15f,
-            bodyColor,
+            BODY_COLOR,
             Typeface.NORMAL
         })
 
@@ -70,19 +72,19 @@ class RemoveAdsActivity : Activity() {
             background = cardBackground()
             setPadding(dp(18), dp(20), dp(18), dp(20))
         }
-        card.addView(textView("REMOVE ADS", 11f, bodyColor, Typeface.BOLD).apply {
+        card.addView(textView("REMOVE ADS", 11f, BODY_COLOR, Typeface.BOLD).apply {
             letterSpacing = 0.14f
         })
         card.addView(textView(
             "One-time purchase",
             21f,
-            forestColor,
+            FOREST_COLOR,
             Typeface.BOLD
         ).apply { setPadding(0, dp(10), 0, dp(5)) })
         priceText = textView(
             "Loading price from Google Play…",
             15f,
-            bodyColor,
+            BODY_COLOR,
             Typeface.NORMAL
         )
         card.addView(priceText)
@@ -104,7 +106,7 @@ class RemoveAdsActivity : Activity() {
         }
         content.addView(restoreButton, spaced(10))
 
-        statusText = textView("", 13f, bodyColor, Typeface.NORMAL).apply {
+        statusText = textView("", 13f, BODY_COLOR, Typeface.NORMAL).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(16), 0, 0)
         }
@@ -113,7 +115,7 @@ class RemoveAdsActivity : Activity() {
         content.addView(textView(
             "Your purchase is handled securely by Google Play. Restore it any time using the same Google account.",
             12f,
-            bodyColor,
+            BODY_COLOR,
             Typeface.NORMAL
         ).apply {
             gravity = Gravity.CENTER
@@ -164,15 +166,15 @@ class RemoveAdsActivity : Activity() {
         val button = textView(
             label,
             15f,
-            if (outlined) forestColor else Color.WHITE,
+            if (outlined) FOREST_COLOR else Color.WHITE,
             Typeface.BOLD
         )
         val buttonBackground = rounded(
-            if (outlined) Color.WHITE else forestColor,
+            if (outlined) Color.WHITE else FOREST_COLOR,
             15
         )
         if (outlined) {
-            buttonBackground.setStroke(dp(1), borderColor)
+            buttonBackground.setStroke(dp(1), BORDER_COLOR)
         }
         button.gravity = Gravity.CENTER
         button.background = buttonBackground
@@ -183,7 +185,7 @@ class RemoveAdsActivity : Activity() {
     }
 
     private fun textView(value: String, size: Float, color: Int, style: Int): TextView {
-        val view = TextView(this@RemoveAdsActivity)
+        val view = TextView(this)
         view.text = value
         view.textSize = size
         view.setTextColor(color)
@@ -201,7 +203,7 @@ class RemoveAdsActivity : Activity() {
 
     private fun cardBackground(): GradientDrawable {
         val drawable = rounded(Color.WHITE, 18)
-        drawable.setStroke(dp(1), borderColor)
+        drawable.setStroke(dp(1), BORDER_COLOR)
         return drawable
     }
 
@@ -215,6 +217,6 @@ class RemoveAdsActivity : Activity() {
     }
 
     private fun dp(value: Int): Int {
-        return (value * this@RemoveAdsActivity.resources.displayMetrics.density).toInt()
+        return (value * resources.displayMetrics.density).toInt()
     }
 }
