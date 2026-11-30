@@ -4138,6 +4138,12 @@ private fun setWordDisplayText(displayText: String) {
             return
         }
 
+        AdsManager.recordOnlineCompletedWordOnce(
+            this,
+            gameCode,
+            roundNumber
+        )
+
         lastShownRoundFinished =
             roundNumber
 
@@ -4198,7 +4204,11 @@ private fun setWordDisplayText(displayText: String) {
 
                 dialog.dismiss()
 
-                leaveGame()
+                AdsManager.showIfDue(this) {
+                    if (!isFinishing && !isDestroyed) {
+                        leaveGame()
+                    }
+                }
             }
         }
 
@@ -5017,7 +5027,15 @@ private fun setWordDisplayText(displayText: String) {
             .setPositiveButton(
                 "Leave"
             ) { _, _ ->
-                leaveGame()
+                if (status == "roundFinished") {
+                    AdsManager.showIfDue(this) {
+                        if (!isFinishing && !isDestroyed) {
+                            leaveGame()
+                        }
+                    }
+                } else {
+                    leaveGame()
+                }
             }
             .show().also { GameTheme.styleDialog(it) }
     }
