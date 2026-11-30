@@ -13,6 +13,7 @@ import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
 
@@ -81,6 +82,20 @@ object AdsManager {
             sdkReady = true
             loadInterstitial(context.applicationContext)
             onReady?.invoke()
+        }
+    }
+
+    fun isPrivacyOptionsRequired(context: Context): Boolean {
+        return UserMessagingPlatform.getConsentInformation(context)
+            .privacyOptionsRequirementStatus ==
+            ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+    }
+
+    fun showPrivacyOptions(activity: Activity) {
+        UserMessagingPlatform.showPrivacyOptionsForm(activity) {
+            if (UserMessagingPlatform.getConsentInformation(activity).canRequestAds()) {
+                initializeIfAllowed(activity)
+            }
         }
     }
 
