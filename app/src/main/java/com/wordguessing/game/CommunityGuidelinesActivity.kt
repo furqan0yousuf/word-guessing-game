@@ -24,8 +24,7 @@ class CommunityGuidelinesActivity : Activity() {
         layout.addView(ElegantUi.header(this) { decline() })
         layout.addView(ElegantUi.intro(
             this,
-            "Good words.
-Great company.",
+            "Good words.\nGreat company.",
             "A few simple rules help make Wordplay welcoming and enjoyable for everyone."
         ))
 
