@@ -4779,6 +4779,13 @@ private fun setWordDisplayText(displayText: String) {
                     return@setOnClickListener
                 }
 
+                if (!WordSafety.isAllowedWord(word)) {
+                    input.error =
+                        "Please choose an appropriate word."
+
+                    return@setOnClickListener
+                }
+
                 dialog.dismiss()
 
                 startManualRound(
@@ -4894,6 +4901,15 @@ private fun setWordDisplayText(displayText: String) {
         if (
             newMasterUid != myUid
         ) {
+            return
+        }
+
+        // Defense in depth: validate again immediately before writing to Firebase.
+        if (!WordSafety.isAllowedWord(word)) {
+            showStatus(
+                "Please choose an appropriate word.",
+                Color.RED
+            )
             return
         }
 
