@@ -171,6 +171,14 @@ class MainActivity : Activity() {
             }
         }
         footer.addView(removeAds)
+        val adminLink = textView("Administrator sign-in", 11f, bodyColor, Typeface.NORMAL).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, dp(4))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { startActivity(Intent(this@MainActivity, AdminLoginActivity::class.java)) }
+        }
+        footer.addView(adminLink)
         val privacyOptions = textView(
             "Privacy choices",
             12f,
