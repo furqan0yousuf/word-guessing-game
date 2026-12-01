@@ -36,7 +36,7 @@ class OnlineGameRoundActivity : Activity() {
 
     private lateinit var timerText: TextView
     private lateinit var turnText: TextView
-    private lateinit var playersText: TextView
+    private lateinit var playersContainer: LinearLayout
     private lateinit var managePlayersButton: Button
     private lateinit var wordText: TextView
     private lateinit var statusText: TextView
@@ -293,24 +293,11 @@ gameReference()
         }
         overviewCard.addView(info)
 
-        playersText = ElegantUi.text(this, "", 14f, ElegantUi.forest, Typeface.BOLD).apply {
-            gravity = Gravity.CENTER
+        playersContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setPadding(0, ElegantUi.dp(this@OnlineGameRoundActivity, 12), 0, 0)
         }
-        overviewCard.addView(playersText)
-
-        managePlayersButton = Button(this).apply {
-            text = "Manage Players"
-            visibility = android.view.View.GONE
-        }
-        ElegantUi.styleButton(this, managePlayersButton, false)
-        managePlayersButton.setOnClickListener {
-            showInGameManagePlayersDialog()
-        }
-        overviewCard.addView(
-            managePlayersButton,
-            ElegantUi.params(this, 8)
-        )
+        overviewCard.addView(playersContainer)
 
         wordMasterText = ElegantUi.text(
             this,
@@ -1822,84 +1809,6 @@ gameReference()
             secondsPerTurn * 1000L
     }
 
-    private fun showInGameManagePlayersDialog() {
-        if (!isCurrentUserHost || leavingGame || isFinishing || isDestroyed) return
-
-        gameReference().get()
-            .addOnSuccessListener { snapshot ->
-                if (isFinishing || isDestroyed) return@addOnSuccessListener
-                val hostUid = snapshot.child("hostUid").getValue(String::class.java).orEmpty()
-                if (!snapshot.exists() || (hostUid.isNotBlank() && hostUid != myUid)) {
-                    Toast.makeText(this, "Only the current host can manage players.", Toast.LENGTH_LONG).show()
-                    return@addOnSuccessListener
-                }
-
-                val labels = mutableListOf<String>()
-                val actions = mutableListOf<Pair<String, String>>()
-
-                snapshot.child("players").children.forEach { player ->
-                    val uid = player.key ?: return@forEach
-                    if (uid == myUid) return@forEach
-                    val name = player.child("name").getValue(String::class.java) ?: "Player"
-                    labels.add("In room: $name")
-                    actions.add(Pair(uid, name))
-                }
-
-                snapshot.child("bannedPlayers").children.forEach { banned ->
-                    val uid = banned.key ?: return@forEach
-                    if (banned.child("bannedAt").value == null) return@forEach
-                    val name = banned.child("name").getValue(String::class.java) ?: "Former player"
-                    labels.add("Banned: $name — tap to unban")
-                    actions.add(Pair("UNBAN:$uid", name))
-                }
-
-                if (labels.isEmpty()) {
-                    Toast.makeText(this, "There are no other players or room bans to manage.", Toast.LENGTH_SHORT).show()
-                    return@addOnSuccessListener
-                }
-
-                AlertDialog.Builder(this)
-                    .setTitle("Manage Players")
-                    .setItems(labels.toTypedArray()) { _, which ->
-                        val action = actions[which]
-                        if (action.first.startsWith("UNBAN:")) {
-                            unbanPlayerDuringGame(action.first.removePrefix("UNBAN:"), action.second)
-                        } else {
-                            showInGamePlayerActions(action.first, action.second)
-                        }
-                    }
-                    .setNegativeButton("Close", null)
-                    .show().also { GameTheme.styleDialog(it) }
-            }
-            .addOnFailureListener {
-                if (!isFinishing && !isDestroyed) {
-                    Toast.makeText(this, "Could not load room players.", Toast.LENGTH_LONG).show()
-                }
-            }
-    }
-
-    private fun showInGamePlayerActions(targetUid: String, targetName: String) {
-        if (!isCurrentUserHost || targetUid == myUid) return
-        AlertDialog.Builder(this)
-            .setTitle("Manage $targetName")
-            .setItems(arrayOf("Kick from this room", "Ban from this room")) { _, which ->
-                if (which == 0) {
-                    moderatePlayerDuringGame(targetUid, targetName, ban = false)
-                } else {
-                    AlertDialog.Builder(this)
-                        .setTitle("Ban $targetName?")
-                        .setMessage("This player will be removed and cannot rejoin this room until you unban them.")
-                        .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Ban") { _, _ ->
-                            moderatePlayerDuringGame(targetUid, targetName, ban = true)
-                        }
-                        .show().also { GameTheme.styleDialog(it) }
-                }
-            }
-            .setNegativeButton("Cancel", null)
-            .show().also { GameTheme.styleDialog(it) }
-    }
-
     private fun moderatePlayerDuringGame(targetUid: String, targetName: String, ban: Boolean) {
         if (!isCurrentUserHost || targetUid == myUid) return
 
@@ -1969,10 +1878,6 @@ gameReference()
     }
 
     private fun updateAllUI() {
-
-        managePlayersButton.visibility =
-            if (isCurrentUserHost) android.view.View.VISIBLE
-            else android.view.View.GONE
 
         val categoryDisplay =
             if (
@@ -2052,148 +1957,117 @@ gameReference()
     }
 
     private fun updatePlayerList() {
+        playersContainer.removeAllViews()
+        val activeCount = getLocalActivePlayerCount()
+        val waitingCount = (playerOrder.size - activeCount).coerceAtLeast(0)
+        playersContainer.addView(ElegantUi.text(
+            this, "Active: $activeCount / $maxPlayers    ·    Waiting: $waitingCount",
+            13f, ElegantUi.body, Typeface.BOLD
+        ))
 
-        val builder =
-            StringBuilder()
+        for (uid in playerOrder) {
+            val name = playerNames[uid] ?: "Player"
+            val active = isPlayerCurrentlyActive(uid)
+            val details = StringBuilder()
+            details.append(if (active) "🟢 " else "🟡 ")
+            details.append(name)
+            details.append(" — Score: \${scores[uid] ?: 0}")
+            if (!active) details.append(" — WAITING")
+            else if (eliminatedPlayers.contains(uid)) details.append(" — ELIMINATED")
+            else if (uid == currentPlayerUid) details.append(" — CURRENT TURN")
+            if (uid == wordMasterUid) details.append(" — WORD MASTER")
+            if (active && activeCount >= 3) details.append(" — Misses: \${missedTurns[uid] ?: 0}/3")
 
-        val activeCount =
-            getLocalActivePlayerCount()
-
-        val waitingCount =
-            (
-                playerOrder.size -
-                    activeCount
-            ).coerceAtLeast(0)
-
-        builder.append(
-            "Active: $activeCount / $maxPlayers"
-        )
-
-        builder.append(
-            "\nWaiting: $waitingCount"
-        )
-
-        builder.append(
-            "\n\n"
-        )
-
-        for (
-            uid in playerOrder
-        ) {
-
-            val name =
-                playerNames[uid]
-                    ?: "Player"
-
-            val active =
-                isPlayerCurrentlyActive(
-                    uid
-                )
-
-            if (active) {
-
-                builder.append(
-                    "🟢 "
-                )
-
-            } else {
-
-                builder.append(
-                    "🟡 "
-                )
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
             }
-
-            builder.append(
-                name
-            )
-
-            builder.append(
-                " — Score: "
-            )
-
-            builder.append(
-                scores[uid] ?: 0
-            )
-
-            if (!active) {
-
-                builder.append(
-                    " — WAITING"
-                )
-
-            } else if (
-                eliminatedPlayers.contains(
-                    uid
-                )
-            ) {
-
-                builder.append(
-                    " — ELIMINATED"
-                )
-
-            } else if (
-                uid == currentPlayerUid
-            ) {
-
-                builder.append(
-                    " — CURRENT TURN"
-                )
+            val nameLabel = ElegantUi.text(this, details.toString(), 13f, ElegantUi.forest, Typeface.BOLD)
+            row.addView(nameLabel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            if (uid != myUid) {
+                val gearButton = Button(this).apply {
+                    text = "⚙"
+                    textSize = 17f
+                    minWidth = ElegantUi.dp(this@OnlineGameRoundActivity, 42)
+                    contentDescription = "Options for $name"
+                }
+                ElegantUi.styleButton(this, gearButton, false)
+                gearButton.setOnClickListener { showPlayerOptions(uid, name) }
+                row.addView(gearButton)
             }
-
-            if (
-                uid == wordMasterUid
-            ) {
-
-                builder.append(
-                    " — WORD MASTER"
-                )
-            }
-
-            if (
-                active &&
-                activeCount >= 3
-            ) {
-
-                builder.append(
-                    " — Misses: "
-                )
-
-                builder.append(
-                    missedTurns[uid] ?: 0
-                )
-
-                builder.append(
-                    "/3"
-                )
-            }
-
-            builder.append(
-                "\n"
-            )
+            playersContainer.addView(row, ElegantUi.params(this, 4))
         }
+        if (currentPlayerUid == myUid && !roundFinished) turnText.setTextColor(GameTheme.accent)
+    }
 
-        playersText.text =
-            builder.toString().trim()
+    private fun showPlayerOptions(targetUid: String, targetName: String) {
+        if (targetUid == myUid || leavingGame) return
+        gameReference().child("bannedPlayers").child(targetUid).get()
+            .addOnSuccessListener { bannedSnapshot ->
+                if (isFinishing || isDestroyed) return@addOnSuccessListener
+                val banned = bannedSnapshot.child("bannedAt").value != null
+                val options = if (isCurrentUserHost) {
+                    if (banned) arrayOf("Unban", "Report") else arrayOf("Ban", "Report")
+                } else arrayOf("Report")
+                AlertDialog.Builder(this)
+                    .setTitle(targetName)
+                    .setItems(options) { _, which ->
+                        when (options[which]) {
+                            "Ban" -> confirmBanDuringGame(targetUid, targetName)
+                            "Unban" -> unbanPlayerDuringGame(targetUid, targetName)
+                            "Report" -> showReportDialog(targetUid, targetName)
+                        }
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show().also { GameTheme.styleDialog(it) }
+            }
+            .addOnFailureListener {
+                if (!isFinishing && !isDestroyed) Toast.makeText(this, "Could not load player options.", Toast.LENGTH_SHORT).show()
+            }
+    }
 
-        playersText.setTypeface(
-            null,
-            Typeface.BOLD
+    private fun confirmBanDuringGame(targetUid: String, targetName: String) {
+        if (!isCurrentUserHost || targetUid == myUid) return
+        AlertDialog.Builder(this)
+            .setTitle("Ban $targetName?")
+            .setMessage("This removes the player from the room and prevents this account from rejoining until you unban them.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Ban") { _, _ -> moderatePlayerDuringGame(targetUid, targetName, ban = true) }
+            .show().also { GameTheme.styleDialog(it) }
+    }
+
+    private fun showReportDialog(targetUid: String, targetName: String) {
+        if (targetUid == myUid || auth.currentUser == null) return
+        val reasons = arrayOf(
+            "Inappropriate player name",
+            "Offensive or hateful language",
+            "Bullying or harassment",
+            "Sharing personal information",
+            "Cheating or disruptive behavior",
+            "Other"
         )
-
-        playersText.setTextColor(
-            Color.DKGRAY
-        )
-
-        if (
-            currentPlayerUid ==
-            myUid &&
-            !roundFinished
-        ) {
-
-            turnText.setTextColor(
-                GameTheme.accent
-            )
-        }
+        AlertDialog.Builder(this)
+            .setTitle("Report $targetName")
+            .setItems(reasons) { _, which ->
+                val report = mapOf(
+                    "reporterUid" to myUid,
+                    "reporterName" to (playerNames[myUid] ?: "Player"),
+                    "targetUid" to targetUid,
+                    "targetName" to targetName,
+                    "reason" to reasons[which],
+                    "reportedAt" to ServerValue.TIMESTAMP,
+                    "status" to "pending"
+                )
+                gameReference().child("reports").push().setValue(report)
+                    .addOnSuccessListener {
+                        if (!isFinishing && !isDestroyed) Toast.makeText(this, "Report submitted. Thank you for helping keep the game safe.", Toast.LENGTH_LONG).show()
+                    }
+                    .addOnFailureListener {
+                        if (!isFinishing && !isDestroyed) Toast.makeText(this, "Could not submit report. Please try again.", Toast.LENGTH_LONG).show()
+                    }
+            }
+            .setNegativeButton("Cancel", null)
+            .show().also { GameTheme.styleDialog(it) }
     }
 
     private fun getLocalActivePlayerCount():
