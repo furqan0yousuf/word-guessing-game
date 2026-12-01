@@ -483,6 +483,39 @@ class CreateGameActivity : Activity() {
         isPublic: Boolean,
         createButton: Button
     ) {
+        // Final validation at the database-write boundary. This is deliberately
+        // repeated here so no caller can create a room with an unchecked word.
+        if (!isPublic && selectedWordSelection == "Manual Word") {
+            if (manualWord.isBlank()) {
+                createButton.isEnabled = true
+                Toast.makeText(this, "Please enter the word.", Toast.LENGTH_SHORT).show()
+                return
+            }
+            if (!WordSafety.isAllowedWord(manualWord)) {
+                createButton.isEnabled = true
+                Toast.makeText(this, "Please choose an appropriate word.", Toast.LENGTH_LONG).show()
+                return
+            }
+            if (!manualWord.matches(Regex("[A-Za-z]+")) ||
+                !EnglishDictionary.isValidWord(this, manualWord)
+            ) {
+                createButton.isEnabled = true
+                Toast.makeText(
+                    this,
+                    "That word was not found in the English dictionary. Please check the spelling.",
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
+        }
+
+        // Public rooms must never persist a manually typed word.
+        val wordToSave = if (!isPublic && selectedWordSelection == "Manual Word") {
+            manualWord
+        } else {
+            ""
+        }
+
         val gamesReference = database.getReference("games")
 
         findAvailableGameCode(
@@ -493,7 +526,7 @@ class CreateGameActivity : Activity() {
             roomCapacity = roomCapacity,
             waitingPlayerGuesses = waitingPlayerGuesses,
             selectedWordSelection = selectedWordSelection,
-            manualWord = manualWord,
+            manualWord = wordToSave,
             selectedCategory = selectedCategory,
             selectedTime = selectedTime,
             selectedTotalTurns = selectedTotalTurns,
