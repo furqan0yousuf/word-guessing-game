@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.text.InputFilter
 import android.view.Gravity
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -122,6 +123,41 @@ class CreateGameActivity : Activity() {
             visibility = View.GONE
         }
         ElegantUi.styleInput(this, manualWordInput)
+
+        val validateManualWordInput = {
+            val enteredWord = manualWordInput.text.toString().trim()
+            if (enteredWord.isEmpty()) {
+                manualWordInput.error = null
+                true
+            } else if (!WordSafety.isAllowedWord(enteredWord)) {
+                manualWordInput.error = "This word is inappropriate. Please choose another word."
+                false
+            } else if (!EnglishDictionary.isValidWord(this, enteredWord)) {
+                manualWordInput.error = "This word was not found in the English dictionary. Check the spelling."
+                false
+            } else {
+                manualWordInput.error = null
+                true
+            }
+        }
+
+        manualWordInput.setOnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) validateManualWordInput()
+        }
+        manualWordInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                validateManualWordInput()
+            }
+            false
+        }
+        manualWordInput.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                manualWordInput.error = null
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+
         wordCard.addView(manualWordInput)
         wordSelectionSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
