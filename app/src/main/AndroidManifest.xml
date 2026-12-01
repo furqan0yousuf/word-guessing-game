@@ -43,6 +43,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".CommunityGuidelinesActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".OnlineMultiplayerActivity"
             android:exported="false" />
 
