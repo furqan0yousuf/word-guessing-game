@@ -3293,6 +3293,40 @@ private fun setWordDisplayText(displayText: String) {
         input.textSize =
             18f
 
+        val validateEnteredWord = {
+            val enteredWord = input.text.toString().trim()
+            if (enteredWord.isEmpty()) {
+                input.error = null
+                true
+            } else if (!WordSafety.isAllowedWord(enteredWord)) {
+                input.error = "This word is inappropriate. Please choose another word."
+                false
+            } else if (!EnglishDictionary.isValidWord(this, enteredWord)) {
+                input.error = "This word was not found in the English dictionary. Check the spelling."
+                false
+            } else {
+                input.error = null
+                true
+            }
+        }
+
+        input.setOnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) validateEnteredWord()
+        }
+        input.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                validateEnteredWord()
+            }
+            false
+        }
+        input.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                input.error = null
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+
         val timerDisplay =
             TextView(this)
 
