@@ -1,0 +1,50 @@
+# Firebase Realtime Database Security Refactor
+
+Branch: `family-friendly-review`
+
+## Current risk
+
+The current rules grant every authenticated user read/write access at `/games`. This parent permission applies to every descendant. The Android client also performs transactions at `/games/{gameCode}` for joining, leaving, round progression, guesses, scoring, host moderation, and recovery. Tight child rules cannot protect data while a broad parent permission remains, and a transaction at a parent path requires read and write permission at that transaction path.
+
+## Safety constraints
+
+- Keep Firebase on the Spark plan. Do not add Cloud Functions, paid extensions, or billing requirements.
+- Do not publish stricter rules until the matching client migration is complete and tested.
+- Keep the current `playerReports`, `playerFeedback`, and `playerModeration` paths and their admin UID controls intact while migrating game data.
+- Do not put passwords, manually selected secret words, or active secret words in a broadly readable public listing.
+- Do not claim full anti-cheat protection: without trusted server-side game logic, a modified client may still attempt to manipulate any shared state that rules permit it to update.
+
+## Target data layout
+
+The migration will separate data by purpose and authorization boundary:
+
+- `publicGameListings/{gameCode}`: minimal public discovery data only (room code, public/waiting flags, display settings, player count, capacity, creation time). No password, private word, secret word, or player-private data.
+- `games/{gameCode}/settings`: room configuration and host identity. Host-controlled fields only.
+- `games/{gameCode}/players/{uid}`: each player's public room presence/profile; self-service presence changes are limited to the authenticated UID, with explicit host moderation operations.
+- `games/{gameCode}/bannedPlayers/{uid}`: host-controlled room bans.
+- `gameState/{gameCode}/... `: round and turn state, divided into smaller nodes so the client does not need transactions against the entire room.
+- `privateGameData/{gameCode}`: password and secret-word material, with access restricted to the host/appropriate word master and room members as required by the game flow.
+- `playerReports`, `playerFeedback`, and `playerModeration`: retain their existing separate access model.
+
+The final exact state fields and authorization expressions must be derived from every read/write path in the Kotlin client before rules are authored.
+
+## Migration sequence
+
+1. Introduce the public listing model and migrate public-room discovery away from reading the entire `games` root.
+2. Move room creation and join/leave flows to the separated settings and player nodes.
+3. Move host kick/ban and abandoned-room cleanup to narrowly scoped paths.
+4. Split game-state transactions into smaller transactions and move private values out of broadly readable room data.
+5. Add database rules for each path and test allowed and denied operations using the Firebase Rules Playground / Emulator Suite where available.
+6. Publish the rules only after the new APK has passed create, join, private-room password, public-room discovery, waiting-room, multiplayer-round, disconnect/rejoin, report, and moderation tests.
+
+## Current client paths requiring migration
+
+- `CreateGameActivity.kt`: creates the full room object at `games/{gameCode}`.
+- `JoinGameActivity.kt`: reads the full room for public discovery and join validation, then transacts at the full room path.
+- `GameWaitingActivity.kt`: uses full-room transactions for host recovery, kick/ban, unban, and leave flows.
+- `OnlineGameRoundActivity.kt`: uses full-room transactions for repair, round initialization, guesses, scoring, host moderation, and leaving; also registers disconnect updates.
+- Admin/report flows use separate database roots and should remain separate during this migration.
+
+## Release gate
+
+No new Firebase rules should be published until all client paths above have been migrated and the resulting APK has passed the test checklist. The existing published rules remain active during the migration.
