@@ -52,6 +52,10 @@ object SchoolWordMetadata {
      * Very familiar/basic words can be excluded from older-grade tournaments.
      * This list is deliberately explicit and can be refined with educators.
      */
+    private val difficultyOverrides = mapOf(
+        "APPLE" to mapOf(1 to SchoolWordDifficulty.MEDIUM)
+    )
+
     private val suitabilityOverrides = mapOf(
         "SKY" to GradeRange(1, 3),
         "CAT" to GradeRange(1, 3),
@@ -88,7 +92,7 @@ object SchoolWordMetadata {
             }
 
             val gradeRatings = (range.first..range.last).associateWith { grade ->
-                when {
+                difficultyOverrides[entry.word]?.get(grade) ?: when {
                     baseGrade - grade >= 3 -> SchoolWordDifficulty.EXPERT
                     baseGrade - grade == 2 -> SchoolWordDifficulty.MEDIUM
                     else -> SchoolWordDifficulty.EASY
