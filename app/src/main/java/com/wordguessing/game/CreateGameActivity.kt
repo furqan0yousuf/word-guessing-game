@@ -130,6 +130,18 @@ class CreateGameActivity : Activity() {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
 
+        // Public rooms use approved random words only. Manual words are private-room only.
+        wordSelectionSpinner.isEnabled = false
+        roomTypeGroup.setOnCheckedChangeListener { _, checkedId ->
+            val isPrivate = checkedId == privateRadio.id
+            passwordLayout.visibility = if (isPrivate) View.VISIBLE else View.GONE
+            wordSelectionSpinner.isEnabled = isPrivate
+            if (!isPrivate) {
+                wordSelectionSpinner.setSelection(0)
+                manualWordInput.text.clear()
+            }
+        }
+
         wordCard.addView(ElegantUi.label(this, "CATEGORY"))
         val categorySpinner = Spinner(this)
         val categoryOptions = arrayOf("Random", "Animals", "Food", "Places", "Sports", "Movies", "Things")
@@ -272,8 +284,12 @@ class CreateGameActivity : Activity() {
             val waitingPlayerGuesses =
                 waitingGuessesSpinner.selectedItemPosition + 1
 
-            val selectedWordSelection =
+            // Never allow a public room to be created with manual words.
+            val selectedWordSelection = if (isPublic) {
+                "Random Word"
+            } else {
                 wordSelectionSpinner.selectedItem.toString()
+            }
 
             val manualWord = manualWordInput.text
                 .toString()
@@ -300,6 +316,19 @@ class CreateGameActivity : Activity() {
                     this,
                     "Please choose an appropriate word.",
                     Toast.LENGTH_SHORT
+                ).show()
+                return@setOnClickListener
+            }
+
+            if (
+                selectedWordSelection == "Manual Word" &&
+                !EnglishDictionary.isValidWord(this, manualWord)
+            ) {
+                manualWordInput.error = "Please enter a correctly spelled English word."
+                Toast.makeText(
+                    this,
+                    "That word was not found in the English dictionary. Please check the spelling.",
+                    Toast.LENGTH_LONG
                 ).show()
                 return@setOnClickListener
             }
