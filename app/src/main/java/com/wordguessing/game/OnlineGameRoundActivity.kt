@@ -37,7 +37,6 @@ class OnlineGameRoundActivity : Activity() {
     private lateinit var timerText: TextView
     private lateinit var turnText: TextView
     private lateinit var playersContainer: LinearLayout
-    private lateinit var managePlayersButton: Button
     private lateinit var wordText: TextView
     private lateinit var statusText: TextView
     private lateinit var wholeWordButton: Button
@@ -85,6 +84,7 @@ class OnlineGameRoundActivity : Activity() {
     private var finalChallengeIndex = 0
 
     private val playerNames = mutableMapOf<String, String>()
+    private val bannedPlayerNames = mutableMapOf<String, String>()
     private val playerOrder = mutableListOf<String>()
 
     /*
@@ -689,6 +689,15 @@ gameReference()
                 .child(myUid)
                 .child("isHost")
                 .getValue(Boolean::class.java) == true
+        }
+
+        bannedPlayerNames.clear()
+        snapshot.child("bannedPlayers").children.forEach { banned ->
+            val bannedUid = banned.key ?: return@forEach
+            if (banned.child("bannedAt").value != null) {
+                bannedPlayerNames[bannedUid] =
+                    banned.child("name").getValue(String::class.java) ?: "Former player"
+            }
         }
 
         val disconnectUpdates =
@@ -1997,6 +2006,34 @@ gameReference()
             }
             playersContainer.addView(row, ElegantUi.params(this, 4))
         }
+
+        if (isCurrentUserHost && bannedPlayerNames.isNotEmpty()) {
+            playersContainer.addView(
+                ElegantUi.label(this, "BANNED FROM THIS ROOM"),
+                ElegantUi.params(this, 10)
+            )
+            for ((bannedUid, bannedName) in bannedPlayerNames) {
+                val bannedRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                bannedRow.addView(
+                    ElegantUi.text(this, bannedName, 13f, ElegantUi.body),
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                )
+                val gearButton = Button(this).apply {
+                    text = "⚙"
+                    textSize = 17f
+                    minWidth = ElegantUi.dp(this@OnlineGameRoundActivity, 42)
+                    contentDescription = "Unban options for $bannedName"
+                }
+                ElegantUi.styleButton(this, gearButton, false)
+                gearButton.setOnClickListener { unbanPlayerDuringGame(bannedUid, bannedName) }
+                bannedRow.addView(gearButton)
+                playersContainer.addView(bannedRow, ElegantUi.params(this, 4))
+            }
+        }
+
         if (currentPlayerUid == myUid && !roundFinished) turnText.setTextColor(GameTheme.accent)
     }
 
@@ -2058,7 +2095,9 @@ gameReference()
                     "reportedAt" to ServerValue.TIMESTAMP,
                     "status" to "pending"
                 )
-                gameReference().child("reports").push().setValue(report)
+                database.reference.child("playerReports").push().setValue(
+                    report + mapOf("gameCode" to gameCode)
+                )
                     .addOnSuccessListener {
                         if (!isFinishing && !isDestroyed) Toast.makeText(this, "Report submitted. Thank you for helping keep the game safe.", Toast.LENGTH_LONG).show()
                     }
