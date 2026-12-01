@@ -210,7 +210,6 @@ object WordBank {
             "Places" to mapOf(
 
                 "Easy" to listOf(
-                    "SKY",
                     "CHICAGO",
                     "MIAMI",
                     "BOSTON",
@@ -287,6 +286,32 @@ object WordBank {
                     "ACADIA NATIONAL PARK", "YOSEMITE NATIONAL PARK",
                     "BANFF NATIONAL PARK", "GREAT BARRIER REEF", "VIETNAM",
                     "MADAGASCAR", "ICELAND", "NEW ZEALAND", "CAPPADOCIA"
+                )
+            ),
+
+            "Nature" to mapOf(
+                "Easy" to listOf(
+                    "SKY", "SUN", "MOON", "STAR", "CLOUD", "RAIN", "SNOW",
+                    "WIND", "TREE", "FLOWER", "GRASS", "RIVER", "LAKE",
+                    "MOUNTAIN", "BEACH"
+                ),
+                "Intermediate" to listOf(
+                    "WATERFALL", "VOLCANO", "RAINBOW", "THUNDERSTORM",
+                    "LIGHTNING", "DESERT", "FOREST", "GLACIER", "CANYON",
+                    "WILDFIRE", "EARTHQUAKE", "HURRICANE", "TORNADO",
+                    "CORAL REEF", "TIDE POOL"
+                ),
+                "Advanced" to listOf(
+                    "ECOSYSTEM", "PHOTOSYNTHESIS", "BIODIVERSITY",
+                    "ATMOSPHERE", "GROUNDWATER", "POLLINATION",
+                    "MIGRATION", "EROSION", "SEDIMENT", "HABITAT",
+                    "DECOMPOSITION", "CONSERVATION"
+                ),
+                "Expert" to listOf(
+                    "BIOLUMINESCENCE", "METAMORPHOSIS", "EVAPOTRANSPIRATION",
+                    "STRATOSPHERE", "PERMAFROST", "TECTONIC PLATES",
+                    "PHOTOSYNTHETIC", "MICROCLIMATE", "ESTUARY",
+                    "ARCHIPELAGO"
                 )
             ),
 
