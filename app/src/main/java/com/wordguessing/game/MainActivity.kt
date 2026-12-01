@@ -12,6 +12,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.google.firebase.auth.FirebaseAuth
 
 class MainActivity : Activity() {
 
@@ -23,6 +24,7 @@ class MainActivity : Activity() {
     private lateinit var bannerContainer: LinearLayout
     private var consentReady = false
     private var billingReady = false
+    private lateinit var adminLink: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -171,7 +173,8 @@ class MainActivity : Activity() {
             }
         }
         footer.addView(removeAds)
-        val adminLink = textView("Administrator sign-in", 11f, bodyColor, Typeface.NORMAL).apply {
+        adminLink = textView("Administrator sign-in", 11f, bodyColor, Typeface.NORMAL).apply {
+            visibility = View.GONE
             gravity = Gravity.CENTER
             setPadding(0, dp(12), 0, dp(4))
             isClickable = true
@@ -251,6 +254,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        updateAdminLinkVisibility()
         if (::bannerContainer.isInitialized) {
             BillingManager.start(this) { message ->
                 if (message.isEmpty()) {
@@ -259,6 +263,16 @@ class MainActivity : Activity() {
                         refreshBannerIfReady()
                     }
                 }
+            }
+        }
+    }
+
+    private fun updateAdminLinkVisibility() {
+        if (::adminLink.isInitialized) {
+            adminLink.visibility = if (FirebaseAuth.getInstance().currentUser?.uid == AdminLoginActivity.ADMIN_UID) {
+                View.VISIBLE
+            } else {
+                View.GONE
             }
         }
     }
