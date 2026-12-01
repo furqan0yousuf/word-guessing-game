@@ -788,7 +788,19 @@ gameReference()
             snapshot
         )
 
-                repairRoomAfterDeparture(snapshot)
+        if (!snapshot.child("players").child(myUid).exists()) {
+            stopTimers()
+            leavingGame = true
+            Toast.makeText(
+                this,
+                "You were removed from this room by the host.",
+                Toast.LENGTH_LONG
+            ).show()
+            finish()
+            return
+        }
+
+        repairRoomAfterDeparture(snapshot)
 
         readGuessedLetters(
             snapshot
