@@ -1857,6 +1857,17 @@ gameReference()
         }, false)
     }
 
+    private fun showBannedPlayerOptionsDuringGame(targetUid: String, targetName: String) {
+        if (!isCurrentUserHost) return
+        AlertDialog.Builder(this)
+            .setTitle(targetName)
+            .setItems(arrayOf("Unban")) { _, _ ->
+                unbanPlayerDuringGame(targetUid, targetName)
+            }
+            .setNegativeButton("Cancel", null)
+            .show().also { GameTheme.styleDialog(it) }
+    }
+
     private fun unbanPlayerDuringGame(targetUid: String, targetName: String) {
         if (!isCurrentUserHost || targetUid.isBlank()) return
 
@@ -2028,7 +2039,7 @@ gameReference()
                     contentDescription = "Unban options for $bannedName"
                 }
                 ElegantUi.styleButton(this, gearButton, false)
-                gearButton.setOnClickListener { unbanPlayerDuringGame(bannedUid, bannedName) }
+                gearButton.setOnClickListener { showBannedPlayerOptionsDuringGame(bannedUid, bannedName) }
                 bannedRow.addView(gearButton)
                 playersContainer.addView(bannedRow, ElegantUi.params(this, 4))
             }
