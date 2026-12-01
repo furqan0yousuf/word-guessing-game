@@ -4786,6 +4786,19 @@ private fun setWordDisplayText(displayText: String) {
                     return@setOnClickListener
                 }
 
+                if (!EnglishDictionary.isValidWord(this@OnlineGameRoundActivity, word)) {
+                    input.error =
+                        "Please check the spelling of this English word."
+
+                    Toast.makeText(
+                        this@OnlineGameRoundActivity,
+                        "That word was not found in the English dictionary.",
+                        Toast.LENGTH_LONG
+                    ).show()
+
+                    return@setOnClickListener
+                }
+
                 dialog.dismiss()
 
                 startManualRound(
@@ -4908,6 +4921,14 @@ private fun setWordDisplayText(displayText: String) {
         if (!WordSafety.isAllowedWord(word)) {
             showStatus(
                 "Please choose an appropriate word.",
+                Color.RED
+            )
+            return
+        }
+
+        if (!EnglishDictionary.isValidWord(this, word)) {
+            showStatus(
+                "That word was not found in the English dictionary. Please check the spelling.",
                 Color.RED
             )
             return
