@@ -909,8 +909,41 @@ joinButton.setOnClickListener {
         }
     }
 
-    // FIREBASE JOIN
+    // Check account-level moderation before allowing a room join.
     private fun joinFirebaseGame(
+        gameCode: String,
+        playerName: String,
+        enteredPassword: String,
+        uid: String,
+        joinButton: Button,
+        dialogToClose: AlertDialog? = null
+    ) {
+        database.getReference("playerModeration").child(uid).get()
+            .addOnSuccessListener { moderation ->
+                val action = moderation.child("action").getValue(String::class.java).orEmpty()
+                val expiresAt = moderation.child("expiresAt").getValue(Long::class.java) ?: 0L
+                val activeSuspension = action == "suspended" && (expiresAt == 0L || expiresAt > System.currentTimeMillis())
+                val permanentlyBanned = action == "banned"
+                if (activeSuspension || permanentlyBanned) {
+                    joinButton.isEnabled = true
+                    val message = if (permanentlyBanned) {
+                        "This account is not allowed to join online games."
+                    } else {
+                        "This account is temporarily suspended from online games."
+                    }
+                    Toast.makeText(this@JoinGameActivity, message, Toast.LENGTH_LONG).show()
+                    return@addOnSuccessListener
+                }
+                joinFirebaseGameAfterModeration(gameCode, playerName, enteredPassword, uid, joinButton, dialogToClose)
+            }
+            .addOnFailureListener {
+                joinButton.isEnabled = true
+                Toast.makeText(this@JoinGameActivity, "Could not verify account status. Please try again.", Toast.LENGTH_LONG).show()
+            }
+    }
+
+    // FIREBASE JOIN
+    private fun joinFirebaseGameAfterModeration(
         gameCode: String,
         playerName: String,
         enteredPassword: String,
