@@ -1061,6 +1061,13 @@ joinButton.setOnClickListener {
                                     ?: "waiting"
 
                             val playersData = currentData.child("players")
+
+                            // A room ban is checked inside the same transaction
+                            // that adds the player, so a banned UID cannot race the check.
+                            if (currentData.child("bannedPlayers").child(uid).value != null) {
+                                return Transaction.abort()
+                            }
+
                             val currentIsPublic =
                                 currentData.child("isPublic")
                                     .getValue(Boolean::class.java)
@@ -1189,9 +1196,19 @@ joinButton.setOnClickListener {
                             if (!committed) {
                                 joinButton.isEnabled = true
 
+                                val isRoomBanned = currentData
+                                    ?.child("bannedPlayers")
+                                    ?.child(uid)
+                                    ?.value != null
+                                val message = if (isRoomBanned) {
+                                    "The host has banned you from this room."
+                                } else {
+                                    "The game is full or has already started."
+                                }
+
                                 Toast.makeText(
                                     this@JoinGameActivity,
-                                    "The game is full or has already started.",
+                                    message,
                                     Toast.LENGTH_LONG
                                 ).show()
 
