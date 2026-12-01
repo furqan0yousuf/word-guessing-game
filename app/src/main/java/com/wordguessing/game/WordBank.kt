@@ -43,7 +43,9 @@ object WordBank {
                     "DUCK",
                     "CHICKEN",
                     "MOUSE",
-                    "RABBIT"
+                    "RABBIT",
+                    "SNAKE", "SHARK", "WHALE", "EAGLE", "OWL", "BEE", "ANT",
+                    "BUTTERFLY", "SPIDER", "SNAIL", "CRAB", "KITTEN", "PUPPY"
                 ),
 
                 "Intermediate" to listOf(
@@ -66,7 +68,10 @@ object WordBank {
                     "TURTLE",
                     "CROCODILE",
                     "ALLIGATOR",
-                    "OSTRICH"
+                    "OSTRICH",
+                    "HYENA", "JAGUAR", "PANTHER", "BISON", "BUFFALO", "LLAMA",
+                    "ALPACA", "HUSKY", "DALMATIAN", "KOALA", "SEAL", "WALRUS",
+                    "MANATEE", "PELICAN"
                 ),
 
                 "Advanced" to listOf(
@@ -84,7 +89,9 @@ object WordBank {
                     "ANTEATER",
                     "WOLVERINE",
                     "HEDGEHOG",
-                    "MEERKAT"
+                    "MEERKAT",
+                    "IBEX", "LYNX", "OCELOT", "MUSKOX", "TARANTULA",
+                    "KINGFISHER", "PORPOISE", "MARMOT", "CARACAL"
                 ),
 
                 "Expert" to listOf(
@@ -127,7 +134,10 @@ object WordBank {
                     "CARROT",
                     "CORN",
                     "CHICKEN",
-                    "PASTA"
+                    "PASTA",
+                    "GRAPES", "MANGO", "PEACH", "PEAR", "PLUM", "MELON",
+                    "CUCUMBER", "TOMATO", "ONION", "BEANS", "OATMEAL",
+                    "PANCAKE", "HONEY", "JAM"
                 ),
 
                 "Intermediate" to listOf(
@@ -150,7 +160,11 @@ object WordBank {
                     "POPCORN",
                     "PRETZEL",
                     "YOGURT",
-                    "FRUIT SALAD"
+                    "FRUIT SALAD",
+                    "BLUEBERRY", "RASPBERRY", "WATERMELON", "AVOCADO",
+                    "BROCCOLI", "CAULIFLOWER", "SWEET POTATO",
+                    "COTTAGE CHEESE", "GRILLED CHEESE", "CHICKEN WINGS",
+                    "MACARONI", "DUMPLINGS", "PITA BREAD", "HUMMUS"
                 ),
 
                 "Advanced" to listOf(
@@ -168,7 +182,10 @@ object WordBank {
                     "CHOCOLATE MOUSSE",
                     "BANANA BREAD",
                     "GARLIC BREAD",
-                    "APPLE CRUMBLE"
+                    "APPLE CRUMBLE",
+                    "LENTIL SOUP", "SHEPHERDS PIE", "CHICKEN KEBAB",
+                    "VEGETABLE CURRY", "STUFFED GRAPE LEAVES", "BEEF STEW",
+                    "CORN BREAD", "BAKED POTATO", "MASHED POTATOES"
                 ),
 
                 "Expert" to listOf(
@@ -193,6 +210,7 @@ object WordBank {
             "Places" to mapOf(
 
                 "Easy" to listOf(
+                    "SKY",
                     "CHICAGO",
                     "MIAMI",
                     "BOSTON",
@@ -207,7 +225,10 @@ object WordBank {
                     "SYDNEY",
                     "TORONTO",
                     "DUBAI",
-                    "CAIRO"
+                    "CAIRO",
+                    "SEATTLE", "AUSTIN", "ORLANDO", "ATLANTA", "PHOENIX",
+                    "DUBLIN", "MADRID", "BERLIN", "ISTANBUL", "RIYADH",
+                    "JERUSALEM", "AMMAN", "KARACHI", "LAGOS"
                 ),
 
                 "Intermediate" to listOf(
@@ -225,7 +246,11 @@ object WordBank {
                     "DISNEY WORLD",
                     "YELLOWSTONE",
                     "GRAND CANYON",
-                    "BIG BEN"
+                    "BIG BEN",
+                    "YORK", "VENICE", "PRAGUE", "BANGKOK", "SINGAPORE",
+                    "SEOUL", "BEIJING", "MOUNT FUJI", "NIAGARA RIVER",
+                    "LAKE MICHIGAN", "GREAT LAKES", "DEATH VALLEY",
+                    "REDWOOD FOREST", "GOLDEN TEMPLE"
                 ),
 
                 "Advanced" to listOf(
@@ -258,7 +283,10 @@ object WordBank {
                     "ANTARCTICA",
                     "PATAGONIA",
                     "FIORDLAND NATIONAL PARK",
-                    "EASTER ISLAND"
+                    "EASTER ISLAND",
+                    "ACADIA NATIONAL PARK", "YOSEMITE NATIONAL PARK",
+                    "BANFF NATIONAL PARK", "GREAT BARRIER REEF", "VIETNAM",
+                    "MADAGASCAR", "ICELAND", "NEW ZEALAND", "CAPPADOCIA"
                 )
             ),
 
@@ -279,7 +307,11 @@ object WordBank {
                     "WRESTLING",
                     "SKIING",
                     "CYCLING",
-                    "BOWLING"
+                    "BOWLING",
+                    "DODGEBALL", "TAG", "JUMP ROPE", "SKATEBOARDING",
+                    "ICE SKATING", "HIKING", "ROWING", "DIVING", "KARATE",
+                    "TAEKWONDO", "RUGBY", "LACROSSE", "PING PONG",
+                    "TRACK AND FIELD"
                 ),
 
                 "Intermediate" to listOf(
@@ -296,7 +328,10 @@ object WordBank {
                     "CAR RACING",
                     "FIGURE SKATING",
                     "BEACH VOLLEYBALL",
-                    "AMERICAN FOOTBALL"
+                    "AMERICAN FOOTBALL",
+                    "CROSS COUNTRY", "WATER SKIING", "KAYAKING", "CANOEING",
+                    "ROCK CLIMBING", "FUTSAL", "HANDBALL", "SQUASH",
+                    "PICKLEBALL", "DARTS", "POOL", "SNOOKER", "FISHING"
                 ),
 
                 "Advanced" to listOf(
@@ -329,7 +364,10 @@ object WordBank {
                     "BIATHLON",
                     "LUGE",
                     "SKELETON RACING",
-                    "FENCING"
+                    "FENCING",
+                    "PENTATHLON", "BMX RACING", "MOUNTAIN BIKING",
+                    "WINDSURFING", "KITESURFING", "RACE WALKING",
+                    "SHOT PUT", "JAVELIN THROW"
                 )
             ),
 
@@ -421,7 +459,10 @@ object WordBank {
                     "SHOE",
                     "HAT",
                     "COAT",
-                    "BIKE"
+                    "BIKE",
+                    "SOCK", "SHIRT", "PANTS", "JACKET", "BOTTLE", "BRUSH",
+                    "SOAP", "TOWEL", "LAMP", "DESK", "RULER", "ERASER",
+                    "CRAYON", "SCISSORS"
                 ),
 
                 "Intermediate" to listOf(
@@ -443,7 +484,11 @@ object WordBank {
                     "PILLOW",
                     "BLANKET",
                     "MIRROR",
-                    "TOOTHBRUSH"
+                    "TOOTHBRUSH",
+                    "PRINTER", "SPEAKER", "CHARGER", "TABLET", "REMOTE CONTROL",
+                    "DOORBELL", "STAPLER", "CALENDAR", "FLASH DRIVE",
+                    "POWER BANK", "AIR CONDITIONER", "CEILING FAN",
+                    "ELECTRIC KETTLE", "SEWING MACHINE"
                 ),
 
                 "Advanced" to listOf(
@@ -461,7 +506,9 @@ object WordBank {
                     "LADDER",
                     "HAMMER",
                     "MICROSCOPE",
-                    "PROJECTOR"
+                    "PROJECTOR",
+                    "THERMOSTAT", "HUMIDIFIER", "DEHUMIDIFIER", "WHEELBARROW",
+                    "CROWBAR", "WRENCH", "PLIERS", "LEVEL", "DRILL PRESS"
                 ),
 
                 "Expert" to listOf(
@@ -512,6 +559,26 @@ object WordBank {
         "Advanced",
         "Expert"
     )
+
+    /**
+     * Complete word inventory for future school/tournament features.
+     * The regular game continues to use the existing difficulty filters.
+     */
+    data class WordEntry(
+        val word: String,
+        val category: String,
+        val gameDifficulty: String
+    )
+
+    val allWordEntries: List<WordEntry> by lazy {
+        wordsByDifficulty.flatMap { (category, difficultyMap) ->
+            difficultyMap.flatMap { (difficulty, words) ->
+                words.distinct()
+                    .filter { WordSafety.isAllowedWord(it) }
+                    .map { word -> WordEntry(word, category, difficulty) }
+            }
+        }.distinctBy { it.word }
+    }
 
     /*
      * Used by the new Single Player and later
