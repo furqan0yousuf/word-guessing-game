@@ -37,6 +37,7 @@ class OnlineGameRoundActivity : Activity() {
     private lateinit var timerText: TextView
     private lateinit var turnText: TextView
     private lateinit var playersText: TextView
+    private lateinit var managePlayersButton: Button
     private lateinit var wordText: TextView
     private lateinit var statusText: TextView
     private lateinit var wholeWordButton: Button
@@ -112,6 +113,7 @@ class OnlineGameRoundActivity : Activity() {
     private var lastShownFinalIndex = -1
 
     private var knownHostUid = ""
+    private var isCurrentUserHost = false
 
     private val lastKnownPlayerIds =
         mutableSetOf<String>()
@@ -296,6 +298,19 @@ gameReference()
             setPadding(0, ElegantUi.dp(this@OnlineGameRoundActivity, 12), 0, 0)
         }
         overviewCard.addView(playersText)
+
+        managePlayersButton = Button(this).apply {
+            text = "Manage Players"
+            visibility = android.view.View.GONE
+        }
+        ElegantUi.styleButton(this, managePlayersButton, false)
+        managePlayersButton.setOnClickListener {
+            showInGameManagePlayersDialog()
+        }
+        overviewCard.addView(
+            managePlayersButton,
+            ElegantUi.params(this, 8)
+        )
 
         wordMasterText = ElegantUi.text(
             this,
@@ -679,6 +694,15 @@ gameReference()
                     String::class.java
                 )
                 ?: ""
+
+        isCurrentUserHost = if (knownHostUid.isNotBlank()) {
+            knownHostUid == myUid
+        } else {
+            snapshot.child("players")
+                .child(myUid)
+                .child("isHost")
+                .getValue(Boolean::class.java) == true
+        }
 
         val disconnectUpdates =
     mutableMapOf<String, Any?>()
@@ -1786,7 +1810,157 @@ gameReference()
             secondsPerTurn * 1000L
     }
 
+    private fun showInGameManagePlayersDialog() {
+        if (!isCurrentUserHost || leavingGame || isFinishing || isDestroyed) return
+
+        gameReference().get()
+            .addOnSuccessListener { snapshot ->
+                if (isFinishing || isDestroyed) return@addOnSuccessListener
+                val hostUid = snapshot.child("hostUid").getValue(String::class.java).orEmpty()
+                if (!snapshot.exists() || (hostUid.isNotBlank() && hostUid != myUid)) {
+                    Toast.makeText(this, "Only the current host can manage players.", Toast.LENGTH_LONG).show()
+                    return@addOnSuccessListener
+                }
+
+                val labels = mutableListOf<String>()
+                val actions = mutableListOf<Pair<String, String>>()
+
+                snapshot.child("players").children.forEach { player ->
+                    val uid = player.key ?: return@forEach
+                    if (uid == myUid) return@forEach
+                    val name = player.child("name").getValue(String::class.java) ?: "Player"
+                    labels.add("In room: $name")
+                    actions.add(Pair(uid, name))
+                }
+
+                snapshot.child("bannedPlayers").children.forEach { banned ->
+                    val uid = banned.key ?: return@forEach
+                    if (banned.child("bannedAt").value == null) return@forEach
+                    val name = banned.child("name").getValue(String::class.java) ?: "Former player"
+                    labels.add("Banned: $name — tap to unban")
+                    actions.add(Pair("UNBAN:$uid", name))
+                }
+
+                if (labels.isEmpty()) {
+                    Toast.makeText(this, "There are no other players or room bans to manage.", Toast.LENGTH_SHORT).show()
+                    return@addOnSuccessListener
+                }
+
+                AlertDialog.Builder(this)
+                    .setTitle("Manage Players")
+                    .setItems(labels.toTypedArray()) { _, which ->
+                        val action = actions[which]
+                        if (action.first.startsWith("UNBAN:")) {
+                            unbanPlayerDuringGame(action.first.removePrefix("UNBAN:"), action.second)
+                        } else {
+                            showInGamePlayerActions(action.first, action.second)
+                        }
+                    }
+                    .setNegativeButton("Close", null)
+                    .show().also { GameTheme.styleDialog(it) }
+            }
+            .addOnFailureListener {
+                if (!isFinishing && !isDestroyed) {
+                    Toast.makeText(this, "Could not load room players.", Toast.LENGTH_LONG).show()
+                }
+            }
+    }
+
+    private fun showInGamePlayerActions(targetUid: String, targetName: String) {
+        if (!isCurrentUserHost || targetUid == myUid) return
+        AlertDialog.Builder(this)
+            .setTitle("Manage $targetName")
+            .setItems(arrayOf("Kick from this room", "Ban from this room")) { _, which ->
+                if (which == 0) {
+                    moderatePlayerDuringGame(targetUid, targetName, ban = false)
+                } else {
+                    AlertDialog.Builder(this)
+                        .setTitle("Ban $targetName?")
+                        .setMessage("This player will be removed and cannot rejoin this room until you unban them.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Ban") { _, _ ->
+                            moderatePlayerDuringGame(targetUid, targetName, ban = true)
+                        }
+                        .show().also { GameTheme.styleDialog(it) }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show().also { GameTheme.styleDialog(it) }
+    }
+
+    private fun moderatePlayerDuringGame(targetUid: String, targetName: String, ban: Boolean) {
+        if (!isCurrentUserHost || targetUid == myUid) return
+
+        gameReference().runTransaction(object : Transaction.Handler {
+            override fun doTransaction(data: MutableData): Transaction.Result {
+                if (data.value == null) return Transaction.abort()
+                val storedHostUid = data.child("hostUid").getValue(String::class.java).orEmpty()
+                val hostAuthorized = if (storedHostUid.isNotBlank()) {
+                    storedHostUid == myUid
+                } else {
+                    data.child("players").child(myUid).child("isHost").getValue(Boolean::class.java) == true
+                }
+                if (!hostAuthorized || data.child("players").child(targetUid).value == null) {
+                    return Transaction.abort()
+                }
+
+                if (ban) {
+                    data.child("bannedPlayers").child(targetUid).value = mapOf(
+                        "bannedAt" to System.currentTimeMillis(),
+                        "name" to targetName
+                    )
+                }
+                data.child("players").child(targetUid).value = null
+                return Transaction.success(data)
+            }
+
+            override fun onComplete(error: DatabaseError?, committed: Boolean, currentData: DataSnapshot?) {
+                if (isFinishing || isDestroyed) return
+                val message = when {
+                    error != null -> "Could not update this player."
+                    !committed -> "The player could not be managed. Please refresh and try again."
+                    ban -> "$targetName was banned from this room."
+                    else -> "$targetName was kicked from this room."
+                }
+                Toast.makeText(this@OnlineGameRoundActivity, message, Toast.LENGTH_LONG).show()
+            }
+        }, false)
+    }
+
+    private fun unbanPlayerDuringGame(targetUid: String, targetName: String) {
+        if (!isCurrentUserHost || targetUid.isBlank()) return
+
+        gameReference().runTransaction(object : Transaction.Handler {
+            override fun doTransaction(data: MutableData): Transaction.Result {
+                if (data.value == null) return Transaction.abort()
+                val storedHostUid = data.child("hostUid").getValue(String::class.java).orEmpty()
+                val hostAuthorized = if (storedHostUid.isNotBlank()) {
+                    storedHostUid == myUid
+                } else {
+                    data.child("players").child(myUid).child("isHost").getValue(Boolean::class.java) == true
+                }
+                if (!hostAuthorized) return Transaction.abort()
+                data.child("bannedPlayers").child(targetUid).value = null
+                return Transaction.success(data)
+            }
+
+            override fun onComplete(error: DatabaseError?, committed: Boolean, currentData: DataSnapshot?) {
+                if (isFinishing || isDestroyed) return
+                val message = if (error == null && committed) {
+                    "$targetName has been unbanned and may rejoin this room."
+                } else {
+                    "Could not unban this player."
+                }
+                Toast.makeText(this@OnlineGameRoundActivity, message, Toast.LENGTH_LONG).show()
+            }
+        }, false)
+    }
+
     private fun updateAllUI() {
+
+        managePlayersButton.visibility =
+            if (isCurrentUserHost) android.view.View.VISIBLE
+            else android.view.View.GONE
 
         val categoryDisplay =
             if (
