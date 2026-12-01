@@ -51,6 +51,7 @@ class GameWaitingActivity : Activity() {
     private var isHost = true
 
     private lateinit var playersText: TextView
+    private lateinit var moderationContainer: LinearLayout
     private lateinit var joinedTitle: TextView
     private lateinit var activeTitle: TextView
     private lateinit var waitingTitle: TextView
@@ -277,6 +278,11 @@ class GameWaitingActivity : Activity() {
         roomCard.addView(ElegantUi.label(this, "PLAYERS"))
         playersText = ElegantUi.text(this, "", 15f, ElegantUi.forest)
         roomCard.addView(playersText)
+        moderationContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, ElegantUi.dp(this@GameWaitingActivity, 10), 0, 0)
+        }
+        roomCard.addView(moderationContainer)
         layout.addView(roomCard, ElegantUi.params(this, 10))
 
         layout.addView(ElegantUi.section(this, "03", "Game settings"), ElegantUi.params(this, 24))
@@ -372,6 +378,17 @@ class GameWaitingActivity : Activity() {
                     return
                 }
 
+                val currentUid = auth.currentUser?.uid.orEmpty()
+                if (currentUid.isNotBlank() && !snapshot.child("players").child(currentUid).exists()) {
+                    Toast.makeText(
+                        this@GameWaitingActivity,
+                        "You were removed from this room by the host.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    finish()
+                    return
+                }
+
                 val status = snapshot
                     .child("status")
                     .getValue(String::class.java)
@@ -398,8 +415,8 @@ class GameWaitingActivity : Activity() {
                     .getValue(Int::class.java)
                     ?: 2
 
-                updatePlayerDisplay(snapshot)
                 updateStatus(snapshot)
+                updatePlayerDisplay(snapshot)
                 repairWaitingRoomHost(snapshot)
             }
 
@@ -492,8 +509,152 @@ class GameWaitingActivity : Activity() {
                 text.toString().trim()
             }
 
+        // Host-only room moderation controls.
+        moderationContainer.removeAllViews()
+        if (isHost) {
+            val otherPlayers = playerList.filter { it.key != auth.currentUser?.uid }
+            if (otherPlayers.isNotEmpty()) {
+                moderationContainer.addView(
+                    ElegantUi.label(this, "HOST CONTROLS — MANAGE PLAYERS"),
+                    ElegantUi.params(this, 8)
+                )
+            }
+            for (player in otherPlayers) {
+                val targetUid = player.key ?: continue
+                val targetName = player.child("name").getValue(String::class.java) ?: "Player"
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                val nameLabel = ElegantUi.text(this, targetName, 14f, ElegantUi.forest)
+                row.addView(nameLabel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                val manageButton = Button(this).apply { text = "Manage" }
+                ElegantUi.styleButton(this, manageButton, false)
+                manageButton.setOnClickListener { showPlayerModerationDialog(targetUid, targetName) }
+                row.addView(manageButton)
+                moderationContainer.addView(row, ElegantUi.params(this, 5))
+            }
+
+            val bannedPlayers = snapshot.child("bannedPlayers").children.toList()
+            if (bannedPlayers.isNotEmpty()) {
+                moderationContainer.addView(
+                    ElegantUi.label(this, "BANNED FROM THIS ROOM"),
+                    ElegantUi.params(this, 12)
+                )
+                for (bannedPlayer in bannedPlayers) {
+                    val bannedUid = bannedPlayer.key ?: continue
+                    if (bannedPlayer.child("bannedAt").value == null) continue
+                    val bannedName = bannedPlayer.child("name").getValue(String::class.java) ?: "Former player"
+                    val row = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                    }
+                    val nameLabel = ElegantUi.text(this, bannedName, 14f, ElegantUi.body)
+                    row.addView(nameLabel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                    val unbanButton = Button(this).apply { text = "Unban" }
+                    ElegantUi.styleButton(this, unbanButton, false)
+                    unbanButton.setOnClickListener { unbanPlayer(bannedUid, bannedName) }
+                    row.addView(unbanButton)
+                    moderationContainer.addView(row, ElegantUi.params(this, 5))
+                }
+            }
+        }
+
         // Refresh displayed settings.
         findSettingsTextView()?.text = buildSettingsText()
+    }
+
+    private fun showPlayerModerationDialog(targetUid: String, targetName: String) {
+        if (!isHost || targetUid == auth.currentUser?.uid) return
+        AlertDialog.Builder(this)
+            .setTitle("Manage $targetName")
+            .setItems(arrayOf("Kick from this room", "Ban from this room")) { _, which ->
+                if (which == 0) {
+                    moderatePlayer(targetUid, targetName, ban = false)
+                } else {
+                    AlertDialog.Builder(this)
+                        .setTitle("Ban $targetName?")
+                        .setMessage("This player will be removed and will not be able to rejoin this room unless you unban them.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Ban") { _, _ ->
+                            moderatePlayer(targetUid, targetName, ban = true)
+                        }
+                        .show().also { GameTheme.styleDialog(it) }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show().also { GameTheme.styleDialog(it) }
+    }
+
+    private fun moderatePlayer(targetUid: String, targetName: String, ban: Boolean) {
+        val currentUid = auth.currentUser?.uid.orEmpty()
+        if (!isHost || currentUid.isBlank() || targetUid == currentUid) return
+
+        val reference = database.getReference("games").child(gameCode)
+        reference.runTransaction(object : com.google.firebase.database.Transaction.Handler {
+            override fun doTransaction(data: com.google.firebase.database.MutableData): com.google.firebase.database.Transaction.Result {
+                val storedHostUid = data.child("hostUid").getValue(String::class.java).orEmpty()
+                val isStoredHost = if (storedHostUid.isNotBlank()) {
+                    storedHostUid == currentUid
+                } else {
+                    data.child("players").child(currentUid).child("isHost").getValue(Boolean::class.java) == true
+                }
+                if (!isStoredHost || data.child("players").child(targetUid).value == null) {
+                    return com.google.firebase.database.Transaction.abort()
+                }
+                if (ban) {
+                    data.child("bannedPlayers").child(targetUid).value = mapOf(
+                        "bannedAt" to System.currentTimeMillis(),
+                        "name" to targetName
+                    )
+                }
+                data.child("players").child(targetUid).value = null
+                return com.google.firebase.database.Transaction.success(data)
+            }
+
+            override fun onComplete(error: com.google.firebase.database.DatabaseError?, committed: Boolean, currentData: DataSnapshot?) {
+                if (isFinishing || isDestroyed) return
+                val message = when {
+                    error != null -> "Could not update this player. Please try again."
+                    !committed -> "Only the current host can manage players."
+                    ban -> "$targetName was banned from this room."
+                    else -> "$targetName was removed from this room."
+                }
+                Toast.makeText(this@GameWaitingActivity, message, Toast.LENGTH_LONG).show()
+            }
+        }, false)
+    }
+
+    private fun unbanPlayer(targetUid: String, targetName: String) {
+        val currentUid = auth.currentUser?.uid.orEmpty()
+        if (!isHost || currentUid.isBlank()) return
+
+        database.getReference("games").child(gameCode).runTransaction(
+            object : com.google.firebase.database.Transaction.Handler {
+                override fun doTransaction(data: com.google.firebase.database.MutableData): com.google.firebase.database.Transaction.Result {
+                    val storedHostUid = data.child("hostUid").getValue(String::class.java).orEmpty()
+                    val isStoredHost = if (storedHostUid.isNotBlank()) {
+                        storedHostUid == currentUid
+                    } else {
+                        data.child("players").child(currentUid).child("isHost").getValue(Boolean::class.java) == true
+                    }
+                    if (!isStoredHost) return com.google.firebase.database.Transaction.abort()
+                    data.child("bannedPlayers").child(targetUid).value = null
+                    return com.google.firebase.database.Transaction.success(data)
+                }
+
+                override fun onComplete(error: com.google.firebase.database.DatabaseError?, committed: Boolean, currentData: DataSnapshot?) {
+                    if (isFinishing || isDestroyed) return
+                    val message = if (error == null && committed) {
+                        "$targetName can join this room again."
+                    } else {
+                        "Could not unban this player."
+                    }
+                    Toast.makeText(this@GameWaitingActivity, message, Toast.LENGTH_LONG).show()
+                }
+            },
+            false
+        )
     }
 
     private fun findSettingsTextView(): TextView? {
