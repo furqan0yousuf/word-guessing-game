@@ -637,8 +637,9 @@ class GameWaitingActivity : Activity() {
                         "reportedAt" to com.google.firebase.database.ServerValue.TIMESTAMP,
                         "status" to "pending"
                     )
-                    database.getReference("games").child(gameCode)
-                        .child("reports").push().setValue(report)
+                    database.reference.child("playerReports").push().setValue(
+                        report + mapOf("gameCode" to gameCode)
+                    )
                         .addOnSuccessListener {
                             if (!isFinishing && !isDestroyed) Toast.makeText(this, "Report submitted. Thank you.", Toast.LENGTH_LONG).show()
                         }
