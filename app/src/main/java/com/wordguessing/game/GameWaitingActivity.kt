@@ -522,7 +522,7 @@ class GameWaitingActivity : Activity() {
             val nameLabel = ElegantUi.text(this, targetName, 14f, ElegantUi.forest)
             row.addView(nameLabel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             val optionsButton = Button(this).apply {
-                text = "⚙"
+                setText("⚙")
                 textSize = 17f
                 minWidth = ElegantUi.dp(this@GameWaitingActivity, 42)
                 contentDescription = "Options for $targetName"
@@ -551,7 +551,7 @@ class GameWaitingActivity : Activity() {
                     val nameLabel = ElegantUi.text(this, bannedName, 14f, ElegantUi.body)
                     row.addView(nameLabel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                     val optionsButton = Button(this).apply {
-                        text = "⚙"
+                        setText("⚙")
                         textSize = 17f
                         minWidth = ElegantUi.dp(this@GameWaitingActivity, 42)
                         contentDescription = "Options for banned player $bannedName"
