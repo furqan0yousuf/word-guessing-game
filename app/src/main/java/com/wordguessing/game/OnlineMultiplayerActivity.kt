@@ -13,9 +13,35 @@ import android.widget.TextView
 
 class OnlineMultiplayerActivity : Activity() {
 
+    private val guidelinesRequestCode = 4101
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        createScreen()
+        if (hasAcceptedCommunityGuidelines()) {
+            createScreen()
+        } else {
+            startActivityForResult(
+                Intent(this, CommunityGuidelinesActivity::class.java),
+                guidelinesRequestCode
+            )
+        }
+    }
+
+    @Deprecated("Deprecated in Android; retained for compatibility with the current Activity-based app.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == guidelinesRequestCode) {
+            if (resultCode == RESULT_OK && hasAcceptedCommunityGuidelines()) {
+                createScreen()
+            } else {
+                finish()
+            }
+        }
+    }
+
+    private fun hasAcceptedCommunityGuidelines(): Boolean {
+        return getSharedPreferences(CommunityGuidelines.PREFERENCES, MODE_PRIVATE)
+            .getInt(CommunityGuidelines.ACCEPTED_VERSION_KEY, 0) >= CommunityGuidelines.CURRENT_VERSION
     }
 
     private fun createScreen() {
