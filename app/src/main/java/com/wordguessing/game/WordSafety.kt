@@ -62,17 +62,43 @@ object WordSafety {
     }
 
     fun isAllowedWord(value: String): Boolean {
-        val normalized = value.uppercase()
+        // Normalize accents and common look-alike substitutions before checking.
+        // This catches simple attempts to disguise inappropriate words with
+        // numbers, symbols, accents, spaces, or punctuation.
+        val normalized = java.text.Normalizer.normalize(
+            value.uppercase(),
+            java.text.Normalizer.Form.NFD
+        )
+            .replace(Regex("\\p{M}+"), "")
             .replace('0', 'O')
             .replace('1', 'I')
+            .replace('!', 'I')
+            .replace('|', 'I')
+            .replace('2', 'Z')
             .replace('3', 'E')
             .replace('4', 'A')
+            .replace('@', 'A')
             .replace('5', 'S')
+            .replace('
+
+        if (tokens.isEmpty()) return false
+
+        if (tokens.any { it in blockedWords }) return false
+
+        // Also catch simple attempts to disguise a blocked word with
+        // spaces or punctuation, without matching inside normal words.
+        val compact = tokens.joinToString("")
+        return compact !in blockedWords
+    }
+}
+, 'S')
+            .replace('6', 'G')
             .replace('7', 'T')
+            .replace('8', 'B')
 
         val tokens = Regex("[A-Z0-9]+")
             .findAll(normalized)
-            .map { it.value.replace(Regex("""(.)\1+"""), "$1") }
+            .map { it.value.replace(Regex("""(.)\\1+"""), "$1") }
             .toList()
 
         if (tokens.isEmpty()) return false
