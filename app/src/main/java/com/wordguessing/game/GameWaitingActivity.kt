@@ -511,31 +511,31 @@ class GameWaitingActivity : Activity() {
 
         // Host-only room moderation controls.
         moderationContainer.removeAllViews()
-        if (isHost) {
-            val otherPlayers = playerList.filter { it.key != auth.currentUser?.uid }
-            if (otherPlayers.isNotEmpty()) {
-                moderationContainer.addView(
-                    ElegantUi.label(this, "HOST CONTROLS — MANAGE PLAYERS"),
-                    ElegantUi.params(this, 8)
-                )
+        for (player in playerList) {
+            val targetUid = player.key ?: continue
+            if (targetUid == auth.currentUser?.uid) continue
+            val targetName = player.child("name").getValue(String::class.java) ?: "Player"
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
             }
-            for (player in otherPlayers) {
-                val targetUid = player.key ?: continue
-                val targetName = player.child("name").getValue(String::class.java) ?: "Player"
-                val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                }
-                val nameLabel = ElegantUi.text(this, targetName, 14f, ElegantUi.forest)
-                row.addView(nameLabel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                val manageButton = Button(this).apply { text = "Manage" }
-                ElegantUi.styleButton(this, manageButton, false)
-                manageButton.setOnClickListener { showPlayerModerationDialog(targetUid, targetName) }
-                row.addView(manageButton)
-                moderationContainer.addView(row, ElegantUi.params(this, 5))
+            val nameLabel = ElegantUi.text(this, targetName, 14f, ElegantUi.forest)
+            row.addView(nameLabel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            val optionsButton = Button(this).apply {
+                text = "⚙"
+                textSize = 17f
+                minWidth = ElegantUi.dp(this@GameWaitingActivity, 42)
+                contentDescription = "Options for $targetName"
             }
+            ElegantUi.styleButton(this, optionsButton, false)
+            optionsButton.setOnClickListener { showPlayerOptions(targetUid, targetName) }
+            row.addView(optionsButton)
+            moderationContainer.addView(row, ElegantUi.params(this, 5))
+        }
 
+        if (isHost) {
             val bannedPlayers = snapshot.child("bannedPlayers").children.toList()
+                .filter { it.child("bannedAt").value != null }
             if (bannedPlayers.isNotEmpty()) {
                 moderationContainer.addView(
                     ElegantUi.label(this, "BANNED FROM THIS ROOM"),
@@ -543,7 +543,6 @@ class GameWaitingActivity : Activity() {
                 )
                 for (bannedPlayer in bannedPlayers) {
                     val bannedUid = bannedPlayer.key ?: continue
-                    if (bannedPlayer.child("bannedAt").value == null) continue
                     val bannedName = bannedPlayer.child("name").getValue(String::class.java) ?: "Former player"
                     val row = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
@@ -551,10 +550,15 @@ class GameWaitingActivity : Activity() {
                     }
                     val nameLabel = ElegantUi.text(this, bannedName, 14f, ElegantUi.body)
                     row.addView(nameLabel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                    val unbanButton = Button(this).apply { text = "Unban" }
-                    ElegantUi.styleButton(this, unbanButton, false)
-                    unbanButton.setOnClickListener { unbanPlayer(bannedUid, bannedName) }
-                    row.addView(unbanButton)
+                    val optionsButton = Button(this).apply {
+                        text = "⚙"
+                        textSize = 17f
+                        minWidth = ElegantUi.dp(this@GameWaitingActivity, 42)
+                        contentDescription = "Options for banned player $bannedName"
+                    }
+                    ElegantUi.styleButton(this, optionsButton, false)
+                    optionsButton.setOnClickListener { showBannedPlayerOptions(bannedUid, bannedName) }
+                    row.addView(optionsButton)
                     moderationContainer.addView(row, ElegantUi.params(this, 5))
                 }
             }
@@ -564,22 +568,83 @@ class GameWaitingActivity : Activity() {
         findSettingsTextView()?.text = buildSettingsText()
     }
 
+    private fun showPlayerOptions(targetUid: String, targetName: String) {
+        val currentUid = auth.currentUser?.uid.orEmpty()
+        if (currentUid.isBlank() || targetUid == currentUid) return
+        database.getReference("games").child(gameCode).child("bannedPlayers").child(targetUid).get()
+            .addOnSuccessListener { bannedSnapshot ->
+                if (isFinishing || isDestroyed) return@addOnSuccessListener
+                val banned = bannedSnapshot.child("bannedAt").value != null
+                val options = if (isHost) {
+                    if (banned) arrayOf("Unban", "Report") else arrayOf("Ban", "Report")
+                } else arrayOf("Report")
+                AlertDialog.Builder(this)
+                    .setTitle(targetName)
+                    .setItems(options) { _, which ->
+                        when (options[which]) {
+                            "Ban" -> showPlayerModerationDialog(targetUid, targetName)
+                            "Unban" -> unbanPlayer(targetUid, targetName)
+                            "Report" -> showReportDialog(targetUid, targetName)
+                        }
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show().also { GameTheme.styleDialog(it) }
+            }
+    }
+
+    private fun showBannedPlayerOptions(targetUid: String, targetName: String) {
+        if (!isHost) return
+        AlertDialog.Builder(this)
+            .setTitle(targetName)
+            .setItems(arrayOf("Unban")) { _, _ -> unbanPlayer(targetUid, targetName) }
+            .setNegativeButton("Cancel", null)
+            .show().also { GameTheme.styleDialog(it) }
+    }
+
     private fun showPlayerModerationDialog(targetUid: String, targetName: String) {
         if (!isHost || targetUid == auth.currentUser?.uid) return
         AlertDialog.Builder(this)
-            .setTitle("Manage $targetName")
-            .setItems(arrayOf("Kick from this room", "Ban from this room")) { _, which ->
-                if (which == 0) {
-                    moderatePlayer(targetUid, targetName, ban = false)
-                } else {
-                    AlertDialog.Builder(this)
-                        .setTitle("Ban $targetName?")
-                        .setMessage("This player will be removed and will not be able to rejoin this room unless you unban them.")
-                        .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Ban") { _, _ ->
-                            moderatePlayer(targetUid, targetName, ban = true)
+            .setTitle("Ban $targetName?")
+            .setMessage("This player will be removed and will not be able to rejoin this room unless you unban them.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Ban") { _, _ -> moderatePlayer(targetUid, targetName, ban = true) }
+            .show().also { GameTheme.styleDialog(it) }
+    }
+
+    private fun showReportDialog(targetUid: String, targetName: String) {
+        val reporterUid = auth.currentUser?.uid.orEmpty()
+        if (reporterUid.isBlank() || targetUid == reporterUid) return
+        val reasons = arrayOf(
+            "Inappropriate player name",
+            "Offensive or hateful language",
+            "Bullying or harassment",
+            "Sharing personal information",
+            "Cheating or disruptive behavior",
+            "Other"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Report $targetName")
+            .setItems(reasons) { _, which ->
+                val reporterName = database.getReference("games").child(gameCode)
+                    .child("players").child(reporterUid).child("name")
+                reporterName.get().addOnSuccessListener { nameSnapshot ->
+                    val report = mapOf(
+                        "reporterUid" to reporterUid,
+                        "reporterName" to (nameSnapshot.getValue(String::class.java) ?: "Player"),
+                        "targetUid" to targetUid,
+                        "targetName" to targetName,
+                        "reason" to reasons[which],
+                        "reportedAt" to com.google.firebase.database.ServerValue.TIMESTAMP,
+                        "status" to "pending"
+                    )
+                    database.getReference("games").child(gameCode)
+                        .child("reports").push().setValue(report)
+                        .addOnSuccessListener {
+                            if (!isFinishing && !isDestroyed) Toast.makeText(this, "Report submitted. Thank you.", Toast.LENGTH_LONG).show()
                         }
-                        .show().also { GameTheme.styleDialog(it) }
+                        .addOnFailureListener {
+                            if (!isFinishing && !isDestroyed) Toast.makeText(this, "Could not submit report. Please try again.", Toast.LENGTH_LONG).show()
+                        }
                 }
             }
             .setNegativeButton("Cancel", null)
