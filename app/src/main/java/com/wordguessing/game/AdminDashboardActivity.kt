@@ -154,7 +154,7 @@ class AdminDashboardActivity : Activity() {
                 setPadding(0, dp(3), 0, dp(3))
             })
         }
-        line("$targetName  ·  $status.uppercase()", true)
+        line("$targetName  ·  ${status.uppercase()}", true)
         line("Reason: $reason")
         line("Reported by: $reporterName")
         line("Game code: $gameCode")
