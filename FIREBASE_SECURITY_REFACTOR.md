@@ -14,6 +14,15 @@ The current rules grant every authenticated user read/write access at `/games`. 
 - Do not put passwords, manually selected secret words, or active secret words in a broadly readable public listing.
 - Do not claim full anti-cheat protection: without trusted server-side game logic, a modified client may still attempt to manipulate any shared state that rules permit it to update.
 
+## Privacy requirements
+
+- Do not collect or store email addresses, phone numbers, home/street addresses, precise location, contacts, or other personal contact details for ordinary gameplay.
+- Do not place personally identifying information in public game listings, player-visible room data, analytics labels, or public error/log messages.
+- Use a player-chosen display name for gameplay. Treat Firebase UIDs as internal identifiers only; do not expose them in public listings or to other players unless a specific moderation/report workflow requires them.
+- Keep reports and moderation records private to the authorized admin. Do not expose reporter contact details or private moderation notes to other players.
+- Allow only explicitly approved fields at each database path. Use field-level validation and reject unknown fields (for example, a `$other` validation rule) wherever the data shape is fixed.
+- Database rules cannot identify every possible personal detail typed into a free-text display name or feedback message. The app must validate display names, provide clear guidance not to submit personal details, and keep free-text feedback private to the admin.
+
 ## Target data layout
 
 The migration will separate data by purpose and authorization boundary:
