@@ -27,8 +27,12 @@ class AdminDashboardActivity : Activity() {
     private lateinit var emptyText: TextView
     private lateinit var countsText: TextView
     private lateinit var filterContainer: LinearLayout
+    private lateinit var nameHistoryContainer: LinearLayout
+    private lateinit var nameHistoryEmptyText: TextView
     private var reportsListener: ValueEventListener? = null
+    private var nameHistoryListener: ValueEventListener? = null
     private var reportSnapshots: List<DataSnapshot> = emptyList()
+    private var nameHistorySnapshots: List<DataSnapshot> = emptyList()
     private var selectedFilter = FILTER_ALL
 
     companion object {
@@ -46,10 +50,12 @@ class AdminDashboardActivity : Activity() {
         }
         buildScreen()
         listenForReports()
+        listenForPlayerNameHistory()
     }
 
     override fun onDestroy() {
         reportsListener?.let { database.child("playerReports").removeEventListener(it) }
+        nameHistoryListener?.let { database.child("playerNameHistory").removeEventListener(it) }
         super.onDestroy()
     }
 
@@ -74,6 +80,7 @@ class AdminDashboardActivity : Activity() {
         header.addView(logout)
         logout.setOnClickListener {
             reportsListener?.let { database.child("playerReports").removeEventListener(it) }
+            nameHistoryListener?.let { database.child("playerNameHistory").removeEventListener(it) }
             auth.signOut()
             finish()
         }
@@ -121,6 +128,25 @@ class AdminDashboardActivity : Activity() {
         content.addView(emptyText)
         reportsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(reportsContainer)
+
+        content.addView(sectionTitle("Player Name Review", dp(30)))
+        content.addView(TextView(this).apply {
+            text = "Review the display names used in every recorded game, including games that have ended. Expand an entry to see its game details."
+            textSize = 13f
+            setTextColor(Color.rgb(105, 119, 108))
+            setPadding(0, 0, 0, dp(10))
+        })
+        nameHistoryEmptyText = TextView(this).apply {
+            text = "Loading player name history..."
+            textSize = 14f
+            setTextColor(Color.rgb(105, 119, 108))
+            setPadding(0, dp(12), 0, dp(12))
+        }
+        content.addView(nameHistoryEmptyText)
+        nameHistoryContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        content.addView(nameHistoryContainer)
 
         scroll.addView(content)
         setContentView(scroll)
@@ -370,6 +396,166 @@ class AdminDashboardActivity : Activity() {
                             }
                             .addOnFailureListener {
                                 Toast.makeText(this, "Could not save moderation action: ${it.localizedMessage ?: "Check database rules."}", Toast.LENGTH_LONG).show()
+                            }
+                    }
+                    .show()
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+
+    private fun listenForPlayerNameHistory() {
+        nameHistoryListener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                if (isFinishing || isDestroyed) return
+                nameHistorySnapshots = snapshot.children.sortedByDescending {
+                    it.child("joinedAt").getValue(Long::class.java) ?: 0L
+                }
+                renderPlayerNameHistory()
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                if (!isFinishing && !isDestroyed) {
+                    nameHistoryEmptyText.visibility = View.VISIBLE
+                    nameHistoryEmptyText.text =
+                        "Could not load player name history. Check the playerNameHistory Firebase rules."
+                    Toast.makeText(
+                        this@AdminDashboardActivity,
+                        error.message,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+        database.child("playerNameHistory").addValueEventListener(nameHistoryListener!!)
+    }
+
+    private fun renderPlayerNameHistory() {
+        if (!::nameHistoryContainer.isInitialized) return
+        nameHistoryContainer.removeAllViews()
+        nameHistoryEmptyText.visibility =
+            if (nameHistorySnapshots.isEmpty()) View.VISIBLE else View.GONE
+        nameHistoryEmptyText.text =
+            if (nameHistorySnapshots.isEmpty()) {
+                "No player name history yet. New games will appear here."
+            } else {
+                ""
+            }
+
+        nameHistorySnapshots.forEach { entry ->
+            val playerUid = entry.child("playerUid").getValue(String::class.java).orEmpty()
+            val playerName = entry.child("playerName").getValue(String::class.java) ?: "Unknown player"
+            val gameCode = entry.child("gameCode").getValue(String::class.java) ?: "—"
+            val gameCreatedAt = entry.child("gameCreatedAt").getValue(Long::class.java) ?: 0L
+            val joinedAt = entry.child("joinedAt").getValue(Long::class.java) ?: 0L
+            val roomType = entry.child("roomType").getValue(String::class.java) ?: "unknown"
+
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                setBackgroundColor(Color.WHITE)
+            }
+            fun addLine(parent: LinearLayout, value: String, bold: Boolean = false) {
+                parent.addView(TextView(this).apply {
+                    text = value
+                    textSize = 13f
+                    setTextColor(Color.rgb(53, 75, 63))
+                    if (bold) typeface = Typeface.DEFAULT_BOLD
+                    setPadding(0, dp(3), 0, dp(3))
+                })
+            }
+
+            addLine(card, playerName, true)
+            addLine(card, "Game: ${formatDate(gameCreatedAt)}")
+            addLine(card, "Joined: ${formatDate(joinedAt)}")
+
+            val details = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                visibility = View.GONE
+                setPadding(dp(8), dp(7), dp(8), dp(7))
+                setBackgroundColor(Color.rgb(246, 248, 245))
+            }
+            addLine(details, "PLAYER & GAME DETAILS", true)
+            addLine(details, "Player name: $playerName")
+            addLine(details, "Player UID: ${playerUid.ifBlank { "Unavailable" }}")
+            addLine(details, "Game code: $gameCode")
+            addLine(details, "Room type: ${roomType.replaceFirstChar { it.uppercase() }}")
+            addLine(details, "Game created: ${formatDate(gameCreatedAt)}")
+            addLine(details, "Player joined: ${formatDate(joinedAt)}")
+            card.addView(details)
+
+            val expand = Button(this).apply {
+                text = "Show details"
+                isAllCaps = false
+            }
+            card.addView(expand, matchWrap())
+            expand.setOnClickListener {
+                val show = details.visibility != View.VISIBLE
+                details.visibility = if (show) View.VISIBLE else View.GONE
+                expand.text = if (show) "Hide details" else "Show details"
+            }
+
+            val moderate = Button(this).apply {
+                text = "Warn / suspend / ban"
+                isAllCaps = false
+            }
+            card.addView(moderate, matchWrap())
+            moderate.setOnClickListener {
+                showNameHistoryModerationOptions(playerUid, playerName)
+            }
+
+            nameHistoryContainer.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(10)
+            })
+        }
+    }
+
+    private fun showNameHistoryModerationOptions(playerUid: String, playerName: String) {
+        if (playerUid.isBlank() || playerUid == AdminLoginActivity.ADMIN_UID) {
+            Toast.makeText(this, "This player cannot be moderated.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val choices = arrayOf("Send warning", "Suspend for 24 hours", "Permanently ban")
+        AlertDialog.Builder(this)
+            .setTitle("Moderate $playerName")
+            .setItems(choices) { _, index ->
+                val action = when (index) {
+                    0 -> "warning"
+                    1 -> "suspended"
+                    else -> "banned"
+                }
+                val expiresAt = if (action == "suspended") {
+                    System.currentTimeMillis() + 24L * 60L * 60L * 1000L
+                } else 0L
+                AlertDialog.Builder(this)
+                    .setTitle(choices[index])
+                    .setMessage("Apply this action to $playerName? This applies to the player's account, not just one game room.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Confirm") { _, _ ->
+                        val record = mapOf<String, Any>(
+                            "uid" to playerUid,
+                            "name" to playerName,
+                            "action" to action,
+                            "reason" to "Admin moderation after reviewing player name history",
+                            "updatedAt" to ServerValue.TIMESTAMP,
+                            "updatedBy" to AdminLoginActivity.ADMIN_UID,
+                            "expiresAt" to expiresAt
+                        )
+                        database.child("playerModeration").child(playerUid).setValue(record)
+                            .addOnSuccessListener {
+                                Toast.makeText(
+                                    this,
+                                    "${choices[index]} saved for $playerName.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                            .addOnFailureListener {
+                                Toast.makeText(
+                                    this,
+                                    "Could not save moderation action: ${it.localizedMessage ?: "Check database rules."}",
+                                    Toast.LENGTH_LONG
+                                ).show()
                             }
                     }
                     .show()
