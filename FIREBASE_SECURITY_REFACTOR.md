@@ -23,6 +23,30 @@ The current rules grant every authenticated user read/write access at `/games`. 
 - Allow only explicitly approved fields at each database path. Use field-level validation and reject unknown fields (for example, a `$other` validation rule) wherever the data shape is fixed.
 - Database rules cannot identify every possible personal detail typed into a free-text display name or feedback message. The app must validate display names, provide clear guidance not to submit personal details, and keep free-text feedback private to the admin.
 
+## Admin player-name review history
+
+Add a separate, admin-readable `playerNameHistory/{entryId}` audit log so the administrator can review player-chosen display names across games, including after a room has been deleted.
+
+Each entry should contain only the minimum needed for moderation:
+- `playerUid`: Firebase anonymous UID, used internally to apply moderation.
+- `playerName`: the exact in-game display name chosen by the player.
+- `gameCode`: room reference for investigating context.
+- `gameCreatedAt`: timestamp when the room was created.
+- `joinedAt`: timestamp when that player joined.
+- `roomType`: public/private, if useful for context.
+
+Privacy and access requirements:
+- Only the administrator UID may read the history.
+- A signed-in player may create an entry only for their own authenticated UID.
+- Players must not update or delete existing history entries.
+- Reject unapproved fields and validate required field types and reasonable display-name length.
+- Do not store email addresses, phone numbers, real-world addresses, precise location, or other contact information.
+- The dashboard should show player name, game date/time, join time, game code, and public/private context; expand for the internal UID and moderation history.
+- Provide admin actions to warn, suspend, or permanently ban the player, with confirmation and visible success/failure feedback.
+- Consider a documented retention period and disclose this pseudonymous moderation history in the app's privacy policy. A display name can still identify someone if they choose to use their real name, so the app should encourage game-only nicknames.
+
+The exact write locations in room creation and joining must be added only after auditing those success paths. The log must be written after a successful room creation/join, not before, to avoid recording failed attempts.
+
 ## Target data layout
 
 The migration will separate data by purpose and authorization boundary:
