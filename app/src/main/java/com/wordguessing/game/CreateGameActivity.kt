@@ -619,6 +619,18 @@ class CreateGameActivity : Activity() {
                 gameReference.setValue(gameData)
                     .addOnSuccessListener {
 
+                        val nameHistory = mapOf<String, Any>(
+                            "playerUid" to uid,
+                            "playerName" to playerName,
+                            "gameCode" to gameCode,
+                            "gameCreatedAt" to currentTime,
+                            "joinedAt" to currentTime,
+                            "roomType" to roomType
+                        )
+                        database.getReference("playerNameHistory")
+                            .push()
+                            .setValue(nameHistory)
+
                         val intent = Intent(
                             this,
                             GameWaitingActivity::class.java
