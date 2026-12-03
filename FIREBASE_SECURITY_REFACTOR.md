@@ -47,6 +47,29 @@ Privacy and access requirements:
 
 The exact write locations in room creation and joining must be added only after auditing those success paths. The log must be written after a successful room creation/join, not before, to avoid recording failed attempts.
 
+## Player-name history Realtime Database rules
+
+Add this node to the top-level `rules` object when the application migration is ready to publish. It is intentionally separate from `games`: players can create history entries only for their own authenticated UID, cannot read the history, and cannot edit or delete an existing entry. The administrator can read and manage the history.
+
+```json
+"playerNameHistory": {
+  "$entryId": {
+    ".read": "auth != null && auth.uid == 'pav6JsW342N51OzklpYAHHJ6D3R2'",
+    ".write": "auth != null && (auth.uid == 'pav6JsW342N51OzklpYAHHJ6D3R2' || (!data.exists() && newData.child('playerUid').val() == auth.uid))",
+    ".validate": "newData.hasChildren(['playerUid', 'playerName', 'gameCode', 'gameCreatedAt', 'joinedAt', 'roomType'])",
+    "playerUid": { ".validate": "newData.isString() && newData.val().length > 0" },
+    "playerName": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 7" },
+    "gameCode": { ".validate": "newData.isString() && newData.val().length == 6" },
+    "gameCreatedAt": { ".validate": "newData.isNumber()" },
+    "joinedAt": { ".validate": "newData.isNumber()" },
+    "roomType": { ".validate": "newData.val() == 'public' || newData.val() == 'private'" },
+    "$other": { ".validate": false }
+  }
+}
+```
+
+Merge this as a sibling of `games`, `playerReports`, `playerFeedback`, and `playerModeration` inside the top-level `rules` object; do not replace the full rules document with this fragment. Publish only after the app code is ready and the final complete rules JSON has been reviewed.
+
 ## Target data layout
 
 The migration will separate data by purpose and authorization boundary:
