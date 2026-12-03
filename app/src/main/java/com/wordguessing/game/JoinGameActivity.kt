@@ -924,6 +924,19 @@ joinButton.setOnClickListener {
                 val expiresAt = moderation.child("expiresAt").getValue(Long::class.java) ?: 0L
                 val activeSuspension = action == "suspended" && (expiresAt == 0L || expiresAt > System.currentTimeMillis())
                 val permanentlyBanned = action == "banned"
+                if (action == "warning") {
+                    val warningReason = moderation.child("reason")
+                        .getValue(String::class.java).orEmpty()
+                    Toast.makeText(
+                        this@JoinGameActivity,
+                        if (warningReason.isBlank()) {
+                            "Your account has received a community-guidelines warning."
+                        } else {
+                            "Community-guidelines warning: $warningReason"
+                        },
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
                 if (activeSuspension || permanentlyBanned) {
                     joinButton.isEnabled = true
                     val message = if (permanentlyBanned) {
@@ -1252,6 +1265,26 @@ joinButton.setOnClickListener {
 
                             val gameSnapshot =
                                 currentData ?: snapshot
+
+                            val joinedPlayer = gameSnapshot.child("players").child(uid)
+                            val joinedAt = joinedPlayer.child("joinedAt")
+                                .getValue(Long::class.java) ?: System.currentTimeMillis()
+                            val gameCreatedAt = gameSnapshot.child("createdAt")
+                                .getValue(Long::class.java) ?: System.currentTimeMillis()
+                            val roomType = gameSnapshot.child("roomType")
+                                .getValue(String::class.java)
+                                ?: if (gameSnapshot.child("isPublic").getValue(Boolean::class.java) == true) "public" else "private"
+                            val nameHistory = mapOf<String, Any>(
+                                "playerUid" to uid,
+                                "playerName" to playerName,
+                                "gameCode" to gameCode,
+                                "gameCreatedAt" to gameCreatedAt,
+                                "joinedAt" to joinedAt,
+                                "roomType" to roomType
+                            )
+                            database.getReference("playerNameHistory")
+                                .push()
+                                .setValue(nameHistory)
 
 val hostUid =
     gameSnapshot.child("hostUid")
