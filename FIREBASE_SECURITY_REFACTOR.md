@@ -37,8 +37,8 @@ Each entry should contain only the minimum needed for moderation:
 
 Privacy and access requirements:
 - Only the administrator UID may read the history.
-- A signed-in player may create an entry only for their own authenticated UID.
-- Players must not update or delete existing history entries.
+- A signed-in player may create an entry only for their own authenticated UID, and only when the matching player record exists in the referenced game with the same display name, join timestamp, game creation timestamp, and room type.
+- Players must not update or delete existing history entries. The membership checks reduce fabricated entries, but are not a substitute for trusted server-side validation; the current broad `/games` permissions remain a separate security limitation.
 - Reject unapproved fields and validate required field types and reasonable display-name length.
 - Do not store email addresses, phone numbers, real-world addresses, precise location, or other contact information.
 - The dashboard should show player name, game date/time, join time, game code, and public/private context; expand for the internal UID and moderation history.
@@ -55,11 +55,11 @@ Add this node to the top-level `rules` object when the application migration is 
 "playerNameHistory": {
   "$entryId": {
     ".read": "auth != null && auth.uid == 'pav6JsW342N51OzklpYAHHJ6D3R2'",
-    ".write": "auth != null && (auth.uid == 'pav6JsW342N51OzklpYAHHJ6D3R2' || (!data.exists() && newData.child('playerUid').val() == auth.uid))",
+    ".write": "auth != null && (auth.uid == 'pav6JsW342N51OzklpYAHHJ6D3R2' || (!data.exists() && newData.hasChildren(['playerUid', 'playerName', 'gameCode', 'gameCreatedAt', 'joinedAt', 'roomType']) && newData.child('playerUid').val() == auth.uid && root.child('games').child(newData.child('gameCode').val()).child('players').child(auth.uid).exists() && root.child('games').child(newData.child('gameCode').val()).child('players').child(auth.uid).child('name').val() == newData.child('playerName').val() && root.child('games').child(newData.child('gameCode').val()).child('createdAt').val() == newData.child('gameCreatedAt').val() && root.child('games').child(newData.child('gameCode').val()).child('players').child(auth.uid).child('joinedAt').val() == newData.child('joinedAt').val() && root.child('games').child(newData.child('gameCode').val()).child('roomType').val() == newData.child('roomType').val()))",
     ".validate": "newData.hasChildren(['playerUid', 'playerName', 'gameCode', 'gameCreatedAt', 'joinedAt', 'roomType'])",
     "playerUid": { ".validate": "newData.isString() && newData.val().length > 0" },
     "playerName": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 7" },
-    "gameCode": { ".validate": "newData.isString() && newData.val().length == 6" },
+    "gameCode": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{6}$/)" },
     "gameCreatedAt": { ".validate": "newData.isNumber()" },
     "joinedAt": { ".validate": "newData.isNumber()" },
     "roomType": { ".validate": "newData.val() == 'public' || newData.val() == 'private'" },
