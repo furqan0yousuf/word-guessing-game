@@ -1,0 +1,61 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "games": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "playerReports": {
+      ".read": "auth != null && auth.uid == 'pav6JsW342N51OzklpYAHHJ6D3R2'",
+      "$reportId": {
+        ".write": "auth != null && (auth.uid == 'pav6JsW342N51OzklpYAHHJ6D3R2' || (!data.exists() && newData.child('reporterUid').val() == auth.uid))",
+        ".validate": "newData.hasChildren(['reporterUid', 'reporterName', 'targetUid', 'targetName', 'reason', 'reportedAt', 'status', 'gameCode'])",
+        "reporterUid": { ".validate": "newData.isString()" },
+        "reporterName": { ".validate": "newData.isString()" },
+        "targetUid": { ".validate": "newData.isString()" },
+        "targetName": { ".validate": "newData.isString()" },
+        "reason": { ".validate": "newData.isString()" },
+        "reportedAt": { ".validate": "newData.isNumber()" },
+        "status": { ".validate": "newData.val() == 'pending' || newData.val() == 'reviewed' || newData.val() == 'action_taken'" },
+        "gameCode": { ".validate": "newData.isString()" },
+        "reviewedAt": { ".validate": "newData.isNumber()" },
+        "reviewedBy": { ".validate": "newData.isString()" },
+        "$other": { ".validate": false }
+      }
+    },
+    "playerFeedback": {
+      ".read": "auth != null && auth.uid == 'pav6JsW342N51OzklpYAHHJ6D3R2'",
+      "$feedbackId": {
+        ".write": "auth != null && (auth.uid == 'pav6JsW342N51OzklpYAHHJ6D3R2' || (!data.exists() && newData.child('senderUid').val() == auth.uid))",
+        ".validate": "newData.hasChildren(['senderUid', 'category', 'message', 'submittedAt', 'status'])",
+        "senderUid": { ".validate": "newData.isString()" },
+        "category": { ".validate": "newData.val() == 'Suggestion' || newData.val() == 'Technical problem' || newData.val() == 'General feedback'" },
+        "message": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 2000" },
+        "submittedAt": { ".validate": "newData.isNumber()" },
+        "status": { ".validate": "newData.val() == 'new' || newData.val() == 'reviewed'" },
+        "$other": { ".validate": false }
+      }
+    },
+    "playerModeration": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid == 'pav6JsW342N51OzklpYAHHJ6D3R2' || auth.uid == $uid)",
+        ".write": "auth != null && auth.uid == 'pav6JsW342N51OzklpYAHHJ6D3R2'"
+      }
+    },
+    "playerNameHistory": {
+      "$entryId": {
+        ".read": "auth != null && auth.uid == 'pav6JsW342N51OzklpYAHHJ6D3R2'",
+        ".write": "auth != null && (auth.uid == 'pav6JsW342N51OzklpYAHHJ6D3R2' || (!data.exists() && newData.hasChildren(['playerUid', 'playerName', 'gameCode', 'gameCreatedAt', 'joinedAt', 'roomType']) && newData.child('playerUid').val() == auth.uid && root.child('games').child(newData.child('gameCode').val()).child('players').child(auth.uid).exists() && root.child('games').child(newData.child('gameCode').val()).child('players').child(auth.uid).child('name').val() == newData.child('playerName').val() && root.child('games').child(newData.child('gameCode').val()).child('createdAt').val() == newData.child('gameCreatedAt').val() && root.child('games').child(newData.child('gameCode').val()).child('players').child(auth.uid).child('joinedAt').val() == newData.child('joinedAt').val() && root.child('games').child(newData.child('gameCode').val()).child('roomType').val() == newData.child('roomType').val()))",
+        ".validate": "newData.hasChildren(['playerUid', 'playerName', 'gameCode', 'gameCreatedAt', 'joinedAt', 'roomType'])",
+        "playerUid": { ".validate": "newData.isString() && newData.val().length > 0" },
+        "playerName": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 7" },
+        "gameCode": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{6}$/)" },
+        "gameCreatedAt": { ".validate": "newData.isNumber()" },
+        "joinedAt": { ".validate": "newData.isNumber()" },
+        "roomType": { ".validate": "newData.val() == 'public' || newData.val() == 'private'" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
