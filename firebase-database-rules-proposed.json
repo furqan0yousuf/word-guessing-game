@@ -44,8 +44,8 @@
       }
     },
     "playerNameHistory": {
+      ".read": "auth != null && auth.uid == 'pav6JsW342N51OzklpYAHHJ6D3R2'",
       "$entryId": {
-        ".read": "auth != null && auth.uid == 'pav6JsW342N51OzklpYAHHJ6D3R2'",
         ".write": "auth != null && (auth.uid == 'pav6JsW342N51OzklpYAHHJ6D3R2' || (!data.exists() && newData.hasChildren(['playerUid', 'playerName', 'gameCode', 'gameCreatedAt', 'joinedAt', 'roomType']) && newData.child('playerUid').isString() && newData.child('playerUid').val() == auth.uid && newData.child('playerName').isString() && newData.child('playerName').val().matches(/^[a-z0-9]{1,7}$/) && newData.child('gameCode').isString() && newData.child('gameCode').val().matches(/^[0-9]{6}$/) && newData.child('gameCreatedAt').isNumber() && newData.child('joinedAt').isNumber() && (newData.child('roomType').val() == 'public' || newData.child('roomType').val() == 'private') && root.child('games').child(newData.child('gameCode').val()).child('players').child(auth.uid).exists() && root.child('games').child(newData.child('gameCode').val()).child('players').child(auth.uid).child('name').val() == newData.child('playerName').val() && root.child('games').child(newData.child('gameCode').val()).child('createdAt').val() == newData.child('gameCreatedAt').val() && root.child('games').child(newData.child('gameCode').val()).child('players').child(auth.uid).child('joinedAt').val() == newData.child('joinedAt').val() && root.child('games').child(newData.child('gameCode').val()).child('roomType').val() == newData.child('roomType').val()))",
         ".validate": "newData.hasChildren(['playerUid', 'playerName', 'gameCode', 'gameCreatedAt', 'joinedAt', 'roomType'])",
         "playerUid": { ".validate": "newData.isString() && newData.val().length > 0" },
