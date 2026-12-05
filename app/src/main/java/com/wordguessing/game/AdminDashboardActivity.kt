@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -27,6 +28,7 @@ class AdminDashboardActivity : Activity() {
     private lateinit var emptyText: TextView
     private lateinit var countsText: TextView
     private lateinit var filterContainer: LinearLayout
+    private lateinit var bulkActionsContainer: LinearLayout
     private lateinit var nameHistoryContainer: LinearLayout
     private lateinit var nameHistoryEmptyText: TextView
     private var reportsListener: ValueEventListener? = null
@@ -34,6 +36,8 @@ class AdminDashboardActivity : Activity() {
     private var reportSnapshots: List<DataSnapshot> = emptyList()
     private var nameHistorySnapshots: List<DataSnapshot> = emptyList()
     private var selectedFilter = FILTER_ALL
+    private val selectedReportIds = linkedSetOf<String>()
+    private var deletingReports = false
 
     companion object {
         private const val FILTER_ALL = "all"
@@ -118,6 +122,8 @@ class AdminDashboardActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         content.addView(filterContainer, matchWrap())
+        bulkActionsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), 0, dp(8)) }
+        content.addView(bulkActionsContainer, matchWrap())
 
         emptyText = TextView(this).apply {
             text = "Loading reports..."
@@ -151,6 +157,7 @@ class AdminDashboardActivity : Activity() {
         scroll.addView(content)
         setContentView(scroll)
         renderFilters()
+        renderBulkActions()
     }
 
     private fun sectionTitle(value: String, top: Int = 0) = TextView(this).apply {
@@ -185,8 +192,65 @@ class AdminDashboardActivity : Activity() {
                 selectedFilter = value
                 renderFilters()
                 renderReports()
+                renderBulkActions()
             }
         }
+    }
+
+    private fun renderBulkActions() {
+        if (!::bulkActionsContainer.isInitialized) return
+        bulkActionsContainer.removeAllViews()
+        val shownIds = (if (selectedFilter == FILTER_ALL) reportSnapshots else reportSnapshots.filter { reportStatus(it) == selectedFilter }).mapNotNull { it.key }
+        val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val selectAll = Button(this).apply { text = "Select all shown"; isAllCaps = false }
+        val clear = Button(this).apply { text = "Clear selection"; isAllCaps = false }
+        row1.addView(selectAll, LinearLayout.LayoutParams(0, -2, 1f))
+        row1.addView(clear, LinearLayout.LayoutParams(0, -2, 1f))
+        bulkActionsContainer.addView(row1, matchWrap())
+        selectAll.setOnClickListener { selectedReportIds.addAll(shownIds); renderReports(); renderBulkActions() }
+        clear.setOnClickListener { selectedReportIds.clear(); renderReports(); renderBulkActions() }
+        val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val deleteSelected = Button(this).apply { text = "Delete selected (${selectedReportIds.size})"; isAllCaps = false; isEnabled = selectedReportIds.isNotEmpty() && !deletingReports }
+        val deleteAll = Button(this).apply { text = "Delete ALL reports"; isAllCaps = false; isEnabled = reportSnapshots.isNotEmpty() && !deletingReports }
+        row2.addView(deleteSelected, LinearLayout.LayoutParams(0, -2, 1f))
+        row2.addView(deleteAll, LinearLayout.LayoutParams(0, -2, 1f))
+        bulkActionsContainer.addView(row2, matchWrap())
+        deleteSelected.setOnClickListener { confirmDeleteReports(selectedReportIds.toList(), "selected reports") }
+        deleteAll.setOnClickListener { confirmDeleteReports(reportSnapshots.mapNotNull { it.key }, "ALL ${reportSnapshots.size} reports") }
+        bulkActionsContainer.addView(TextView(this).apply { text = "Selected: ${selectedReportIds.size}. Delete all removes every report, even outside the current filter."; textSize = 11f; setTextColor(Color.rgb(125, 75, 55)); setPadding(dp(3), dp(4), dp(3), dp(4)) })
+    }
+
+    private fun confirmDeleteReports(ids: List<String>, description: String) {
+        val uniqueIds = ids.distinct().filter { it.isNotBlank() }
+        if (uniqueIds.isEmpty() || deletingReports) return
+        AlertDialog.Builder(this).setTitle("Permanently delete reports?")
+            .setMessage("Permanently delete ${uniqueIds.size} $description? This cannot be undone. Player moderation records will not be deleted.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Delete") { _, _ -> deleteReports(uniqueIds) }
+            .show()
+    }
+
+    private fun deleteReports(ids: List<String>) {
+        if (deletingReports || ids.isEmpty()) return
+        deletingReports = true
+        renderBulkActions()
+        var remaining = ids.size
+        var deleted = 0
+        val failures = mutableListOf<String>()
+        ids.forEach { id ->
+            database.child("playerReports").child(id).removeValue()
+                .addOnSuccessListener { deleted++; remaining--; finishReportDeletion(remaining, deleted, failures) }
+                .addOnFailureListener { error -> failures.add(id); remaining--; finishReportDeletion(remaining, deleted, failures); Toast.makeText(this, "Could not delete a report: ${error.localizedMessage ?: "Check Firebase rules."}", Toast.LENGTH_LONG).show() }
+        }
+    }
+
+    private fun finishReportDeletion(remaining: Int, deleted: Int, failures: List<String>) {
+        if (remaining != 0 || isFinishing || isDestroyed) return
+        deletingReports = false
+        selectedReportIds.clear()
+        renderBulkActions()
+        val message = if (failures.isEmpty()) "$deleted report(s) deleted." else "$deleted deleted; ${failures.size} could not be deleted. Please retry."
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 
     private fun listenForReports() {
@@ -196,8 +260,10 @@ class AdminDashboardActivity : Activity() {
                 reportSnapshots = snapshot.children.sortedByDescending {
                     it.child("reportedAt").getValue(Long::class.java) ?: 0L
                 }
+                selectedReportIds.retainAll(reportSnapshots.mapNotNull { it.key }.toSet())
                 updateOverview()
                 renderReports()
+                renderBulkActions()
             }
 
             override fun onCancelled(error: DatabaseError) {
@@ -284,6 +350,16 @@ class AdminDashboardActivity : Activity() {
             })
         }
 
+        val select = CheckBox(this).apply {
+            text = "Select this report"
+            textSize = 12f
+            isChecked = selectedReportIds.contains(id)
+            setOnCheckedChangeListener { _, checked ->
+                if (checked) selectedReportIds.add(id) else selectedReportIds.remove(id)
+                renderBulkActions()
+            }
+        }
+        card.addView(select)
         line(card, targetName, true)
         line(card, "Reported by $reporterName")
         line(card, "Status: ${status.replace('_', ' ').uppercase()}", true)
