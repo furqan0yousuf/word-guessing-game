@@ -37,8 +37,8 @@ Each entry should contain only the minimum needed for moderation:
 
 Privacy and access requirements:
 - Only the administrator UID may read the history.
-- A signed-in player may create an entry only for their own authenticated UID, and only when the matching player record exists in the referenced game with the same display name, join timestamp, game creation timestamp, and room type.
-- Players must not update or delete existing history entries. The membership checks reduce fabricated entries, but are not a substitute for trusted server-side validation; the current broad `/games` permissions remain a separate security limitation.
+- A signed-in player may create an entry only for their own authenticated UID and only when the matching player record exists in the referenced game with the same display name. For newer rooms, stored timestamps and room type must also match. For legacy rooms where one of those metadata fields is absent, the rule uses the available `isPublic` flag for room type and permits the app's documented timestamp fallback.
+- Players must not update or delete existing history entries. The membership and name checks reduce fabricated entries, but legacy records with missing timestamps necessarily provide weaker timestamp verification. These checks are not a substitute for trusted server-side validation; the current broad `/games` permissions remain a separate security limitation.
 - Reject unapproved fields and validate required field types and reasonable display-name length.
 - Do not store email addresses, phone numbers, real-world addresses, precise location, or other contact information.
 - The dashboard should show player name, game date/time, join time, game code, and public/private context; expand for the internal UID and moderation history.
@@ -51,22 +51,34 @@ The exact write locations in room creation and joining must be added only after 
 
 Add this node to the top-level `rules` object when the application migration is ready to publish. It is intentionally separate from `games`: players can create history entries only for their own authenticated UID, cannot read the history, and cannot edit or delete an existing entry. The administrator can read and manage the history.
 
-```json
-"playerNameHistory": {
+```json{
   ".read": "auth != null && auth.uid == 'pav6JsW342N51OzklpYAHHJ6D3R2'",
   "$entryId": {
-    ".write": "auth != null && (auth.uid == 'pav6JsW342N51OzklpYAHHJ6D3R2' || (!data.exists() && newData.hasChildren(['playerUid', 'playerName', 'gameCode', 'gameCreatedAt', 'joinedAt', 'roomType']) && newData.child('playerUid').isString() && newData.child('playerUid').val() == auth.uid && newData.child('playerName').isString() && newData.child('playerName').val().matches(/^[a-z0-9]{1,7}$/) && newData.child('gameCode').isString() && newData.child('gameCode').val().matches(/^[0-9]{6}$/) && newData.child('gameCreatedAt').isNumber() && newData.child('joinedAt').isNumber() && (newData.child('roomType').val() == 'public' || newData.child('roomType').val() == 'private') && root.child('games').child(newData.child('gameCode').val()).child('players').child(auth.uid).exists() && root.child('games').child(newData.child('gameCode').val()).child('players').child(auth.uid).child('name').val() == newData.child('playerName').val() && root.child('games').child(newData.child('gameCode').val()).child('createdAt').val() == newData.child('gameCreatedAt').val() && root.child('games').child(newData.child('gameCode').val()).child('players').child(auth.uid).child('joinedAt').val() == newData.child('joinedAt').val() && root.child('games').child(newData.child('gameCode').val()).child('roomType').val() == newData.child('roomType').val()))",
+    ".write": "auth != null && (auth.uid == 'pav6JsW342N51OzklpYAHHJ6D3R2' || (!data.exists() && newData.hasChildren(['playerUid', 'playerName', 'gameCode', 'gameCreatedAt', 'joinedAt', 'roomType']) && newData.child('playerUid').isString() && newData.child('playerUid').val() == auth.uid && newData.child('playerName').isString() && newData.child('playerName').val().matches(/^[a-z0-9]{1,7}$/) && newData.child('gameCode').isString() && newData.child('gameCode').val().matches(/^[0-9]{6}$/) && newData.child('gameCreatedAt').isNumber() && newData.child('joinedAt').isNumber() && (newData.child('roomType').val() == 'public' || newData.child('roomType').val() == 'private') && root.child('games').child(newData.child('gameCode').val()).exists() && root.child('games').child(newData.child('gameCode').val()).child('players').child(auth.uid).exists() && root.child('games').child(newData.child('gameCode').val()).child('players').child(auth.uid).child('name').val() == newData.child('playerName').val() && (!root.child('games').child(newData.child('gameCode').val()).child('createdAt').exists() || root.child('games').child(newData.child('gameCode').val()).child('createdAt').val() == newData.child('gameCreatedAt').val()) && (!root.child('games').child(newData.child('gameCode').val()).child('players').child(auth.uid).child('joinedAt').exists() || root.child('games').child(newData.child('gameCode').val()).child('players').child(auth.uid).child('joinedAt').val() == newData.child('joinedAt').val()) && ((root.child('games').child(newData.child('gameCode').val()).child('roomType').exists() && root.child('games').child(newData.child('gameCode').val()).child('roomType').val() == newData.child('roomType').val()) || (!root.child('games').child(newData.child('gameCode').val()).child('roomType').exists() && root.child('games').child(newData.child('gameCode').val()).child('isPublic').isBoolean() && root.child('games').child(newData.child('gameCode').val()).child('isPublic').val() == (newData.child('roomType').val() == 'public')))))",
     ".validate": "newData.hasChildren(['playerUid', 'playerName', 'gameCode', 'gameCreatedAt', 'joinedAt', 'roomType'])",
-    "playerUid": { ".validate": "newData.isString() && newData.val().length > 0" },
-    "playerName": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 7" },
-    "gameCode": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{6}$/)" },
-    "gameCreatedAt": { ".validate": "newData.isNumber()" },
-    "joinedAt": { ".validate": "newData.isNumber()" },
-    "roomType": { ".validate": "newData.val() == 'public' || newData.val() == 'private'" },
-    "$other": { ".validate": false }
+    "playerUid": {
+      ".validate": "newData.isString() && newData.val().length > 0"
+    },
+    "playerName": {
+      ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 7"
+    },
+    "gameCode": {
+      ".validate": "newData.isString() && newData.val().matches(/^[0-9]{6}$/)"
+    },
+    "gameCreatedAt": {
+      ".validate": "newData.isNumber()"
+    },
+    "joinedAt": {
+      ".validate": "newData.isNumber()"
+    },
+    "roomType": {
+      ".validate": "newData.val() == 'public' || newData.val() == 'private'"
+    },
+    "$other": {
+      ".validate": false
+    }
   }
-}
-```
+}```
 
 Merge this as a sibling of `games`, `playerReports`, `playerFeedback`, and `playerModeration` inside the top-level `rules` object; do not replace the full rules document with this fragment. Publish only after the app code is ready and the final complete rules JSON has been reviewed.
 
