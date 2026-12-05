@@ -927,15 +927,28 @@ joinButton.setOnClickListener {
                 if (action == "warning") {
                     val warningReason = moderation.child("reason")
                         .getValue(String::class.java).orEmpty()
-                    Toast.makeText(
-                        this@JoinGameActivity,
-                        if (warningReason.isBlank()) {
-                            "Your account has received a community-guidelines warning."
-                        } else {
-                            "Community-guidelines warning: $warningReason"
-                        },
-                        Toast.LENGTH_LONG
-                    ).show()
+                    val warningMessage = if (warningReason.isBlank()) {
+                        "Your account has received a community-guidelines warning. Please follow the community guidelines when choosing a player name and playing."
+                    } else {
+                        "Community-guidelines warning: $warningReason"
+                    }
+
+                    AlertDialog.Builder(this@JoinGameActivity)
+                        .setTitle("Community Guidelines Warning")
+                        .setMessage(warningMessage)
+                        .setCancelable(false)
+                        .setPositiveButton("I understand — continue") { _, _ ->
+                            joinFirebaseGameAfterModeration(
+                                gameCode,
+                                playerName,
+                                enteredPassword,
+                                uid,
+                                joinButton,
+                                dialogToClose
+                            )
+                        }
+                        .show()
+                    return@addOnSuccessListener
                 }
                 if (activeSuspension || permanentlyBanned) {
                     joinButton.isEnabled = true
