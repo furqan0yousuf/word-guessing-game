@@ -17,6 +17,7 @@
 
         <activity android:name=".AdminLoginActivity" android:exported="false" />
         <activity android:name=".AdminDashboardActivity" android:exported="false" />
+        <activity android:name=".NotificationCenterActivity" android:exported="false" />
 
         <activity
             android:name=".RemoveAdsActivity"
