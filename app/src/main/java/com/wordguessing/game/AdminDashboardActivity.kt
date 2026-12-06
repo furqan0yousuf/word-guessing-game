@@ -151,14 +151,14 @@ class AdminDashboardActivity : Activity() {
             setTextColor(Color.rgb(105, 119, 108))
             setPadding(0, dp(12), 0, dp(12))
         }
+        val nameHistoryActions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(nameHistoryActions, matchWrap())
+        nameHistoryActionsContainer = nameHistoryActions
         content.addView(nameHistoryEmptyText)
         nameHistoryContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
         content.addView(nameHistoryContainer)
-        val nameHistoryActions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        content.addView(nameHistoryActions, matchWrap())
-        nameHistoryActionsContainer = nameHistoryActions
 
         scroll.addView(content)
         setContentView(scroll)
