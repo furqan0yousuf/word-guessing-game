@@ -696,6 +696,7 @@ class GameWaitingActivity : Activity() {
                                 "title" to "Banned from a game room",
                                 "message" to "The host banned you from room $gameCode. You can still view this notice in your FySi notifications.",
                                 "type" to "room_ban",
+                                "gameCode" to gameCode,
                                 "createdAt" to com.google.firebase.database.ServerValue.TIMESTAMP,
                                 "read" to false
                             )
