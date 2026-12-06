@@ -31,6 +31,7 @@ class AdminDashboardActivity : Activity() {
     private lateinit var bulkActionsContainer: LinearLayout
     private lateinit var nameHistoryContainer: LinearLayout
     private lateinit var nameHistoryEmptyText: TextView
+    private lateinit var nameHistoryActionsContainer: LinearLayout
     private var reportsListener: ValueEventListener? = null
     private var nameHistoryListener: ValueEventListener? = null
     private var reportSnapshots: List<DataSnapshot> = emptyList()
@@ -38,6 +39,8 @@ class AdminDashboardActivity : Activity() {
     private var selectedFilter = FILTER_ALL
     private val selectedReportIds = linkedSetOf<String>()
     private var deletingReports = false
+    private val selectedNameHistoryIds = linkedSetOf<String>()
+    private var deletingNameHistory = false
 
     companion object {
         private const val FILTER_ALL = "all"
@@ -153,6 +156,9 @@ class AdminDashboardActivity : Activity() {
             orientation = LinearLayout.VERTICAL
         }
         content.addView(nameHistoryContainer)
+        val nameHistoryActions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(nameHistoryActions, matchWrap())
+        nameHistoryActionsContainer = nameHistoryActions
 
         scroll.addView(content)
         setContentView(scroll)
@@ -467,6 +473,7 @@ class AdminDashboardActivity : Activity() {
                         )
                         database.child("playerModeration").child(targetUid).setValue(record)
                             .addOnSuccessListener {
+                                createPlayerNotification(targetUid, targetName, action, "Action taken after reviewing your report.")
                                 updateReportStatus(reportId, FILTER_ACTION_TAKEN)
                                 Toast.makeText(this, "${choices[index]} saved for $targetName.", Toast.LENGTH_LONG).show()
                             }
@@ -481,6 +488,96 @@ class AdminDashboardActivity : Activity() {
     }
 
 
+
+    private fun createPlayerNotification(uid: String, playerName: String, action: String, reason: String) {
+        if (uid.isBlank()) return
+        val notificationId = database.child("playerNotifications").child(uid).push().key ?: return
+        val title = when (action) {
+            "warning" -> "Community Guidelines Warning"
+            "suspended" -> "Account suspended"
+            "banned" -> "Account banned"
+            else -> "FySi moderation notice"
+        }
+        val message = when (action) {
+            "warning" -> "You received a warning. $reason"
+            "suspended" -> "Your account has been suspended for 24 hours. $reason"
+            "banned" -> "Your account has been permanently banned from FySi. $reason"
+            else -> reason
+        }
+        val data = mapOf<String, Any>(
+            "title" to title,
+            "message" to message,
+            "type" to action,
+            "createdAt" to ServerValue.TIMESTAMP,
+            "read" to false
+        )
+        database.child("playerNotifications").child(uid).child(notificationId).setValue(data)
+            .addOnFailureListener {
+                Toast.makeText(this, "Moderation was saved, but the player notification could not be delivered. Check Firebase rules.", Toast.LENGTH_LONG).show()
+            }
+    }
+
+    private fun renderNameHistoryActions() {
+        if (!::nameHistoryActionsContainer.isInitialized) return
+        nameHistoryActionsContainer.removeAllViews()
+        val ids = nameHistorySnapshots.mapNotNull { it.key }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val selectAll = Button(this).apply { text = "Select all"; isAllCaps = false }
+        val clear = Button(this).apply { text = "Clear selection"; isAllCaps = false }
+        row.addView(selectAll, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(clear, LinearLayout.LayoutParams(0, -2, 1f))
+        nameHistoryActionsContainer.addView(row, matchWrap())
+        selectAll.setOnClickListener { selectedNameHistoryIds.addAll(ids); renderPlayerNameHistory() }
+        clear.setOnClickListener { selectedNameHistoryIds.clear(); renderPlayerNameHistory() }
+        val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val deleteSelected = Button(this).apply {
+            text = "Delete selected (${selectedNameHistoryIds.size})"; isAllCaps = false
+            isEnabled = selectedNameHistoryIds.isNotEmpty() && !deletingNameHistory
+        }
+        val deleteAll = Button(this).apply {
+            text = "Delete all reviews"; isAllCaps = false
+            isEnabled = ids.isNotEmpty() && !deletingNameHistory
+        }
+        row2.addView(deleteSelected, LinearLayout.LayoutParams(0, -2, 1f))
+        row2.addView(deleteAll, LinearLayout.LayoutParams(0, -2, 1f))
+        nameHistoryActionsContainer.addView(row2, matchWrap())
+        deleteSelected.setOnClickListener { confirmDeleteNameHistory(selectedNameHistoryIds.toList(), "selected reviews") }
+        deleteAll.setOnClickListener { confirmDeleteNameHistory(ids, "all ${ids.size} reviews") }
+    }
+
+    private fun confirmDeleteNameHistory(ids: List<String>, description: String) {
+        val valid = ids.distinct().filter { it.isNotBlank() }
+        if (valid.isEmpty() || deletingNameHistory) return
+        AlertDialog.Builder(this)
+            .setTitle("Permanently delete name reviews?")
+            .setMessage("Delete ${valid.size} $description? This removes only the history entries. It does not delete player accounts, reports, or moderation records.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Delete") { _, _ -> deleteNameHistory(valid) }
+            .show()
+    }
+
+    private fun deleteNameHistory(ids: List<String>) {
+        if (deletingNameHistory || ids.isEmpty()) return
+        deletingNameHistory = true
+        renderNameHistoryActions()
+        var remaining = ids.size
+        var deleted = 0
+        var failed = 0
+        ids.forEach { id ->
+            database.child("playerNameHistory").child(id).removeValue()
+                .addOnSuccessListener { deleted++; remaining--; finishNameHistoryDelete(remaining, deleted, failed) }
+                .addOnFailureListener { failed++; remaining--; finishNameHistoryDelete(remaining, deleted, failed) }
+        }
+    }
+
+    private fun finishNameHistoryDelete(remaining: Int, deleted: Int, failed: Int) {
+        if (remaining != 0 || isFinishing || isDestroyed) return
+        deletingNameHistory = false
+        selectedNameHistoryIds.clear()
+        renderPlayerNameHistory()
+        Toast.makeText(this, "$deleted review(s) deleted; $failed failed.", Toast.LENGTH_LONG).show()
+    }
+
     private fun listenForPlayerNameHistory() {
         nameHistoryListener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
@@ -489,6 +586,7 @@ class AdminDashboardActivity : Activity() {
                     it.child("joinedAt").getValue(Long::class.java) ?: 0L
                 }
                 renderPlayerNameHistory()
+                renderNameHistoryActions()
             }
 
             override fun onCancelled(error: DatabaseError) {
@@ -519,6 +617,7 @@ class AdminDashboardActivity : Activity() {
                 ""
             }
 
+        renderNameHistoryActions()
         nameHistorySnapshots.forEach { entry ->
             val playerUid = entry.child("playerUid").getValue(String::class.java).orEmpty()
             val playerName = entry.child("playerName").getValue(String::class.java) ?: "Unknown player"
@@ -542,6 +641,16 @@ class AdminDashboardActivity : Activity() {
                 })
             }
 
+            val entryId = entry.key ?: return@forEach
+            val select = CheckBox(this).apply {
+                text = "Select this review"
+                isChecked = selectedNameHistoryIds.contains(entryId)
+                setOnCheckedChangeListener { _, checked ->
+                    if (checked) selectedNameHistoryIds.add(entryId) else selectedNameHistoryIds.remove(entryId)
+                    renderNameHistoryActions()
+                }
+            }
+            card.addView(select)
             addLine(card, playerName, true)
             addLine(card, "Game: ${formatDate(gameCreatedAt)}")
             addLine(card, "Joined: ${formatDate(joinedAt)}")
@@ -620,6 +729,7 @@ class AdminDashboardActivity : Activity() {
                         )
                         database.child("playerModeration").child(playerUid).setValue(record)
                             .addOnSuccessListener {
+                                createPlayerNotification(playerUid, playerName, action, "Admin moderation after reviewing player name history.")
                                 Toast.makeText(
                                     this,
                                     "${choices[index]} saved for $playerName.",
