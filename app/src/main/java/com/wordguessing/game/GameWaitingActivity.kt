@@ -688,6 +688,20 @@ class GameWaitingActivity : Activity() {
                     else -> "$targetName was removed from this room."
                 }
                 Toast.makeText(this@GameWaitingActivity, message, Toast.LENGTH_LONG).show()
+                if (error == null && committed && ban) {
+                    val notificationId = database.getReference("playerNotifications").child(targetUid).push().key
+                    if (notificationId != null) {
+                        database.getReference("playerNotifications").child(targetUid).child(notificationId).setValue(
+                            mapOf<String, Any>(
+                                "title" to "Banned from a game room",
+                                "message" to "The host banned you from room $gameCode. You can still view this notice in your FySi notifications.",
+                                "type" to "room_ban",
+                                "createdAt" to com.google.firebase.database.ServerValue.TIMESTAMP,
+                                "read" to false
+                            )
+                        )
+                    }
+                }
             }
         }, false)
     }
