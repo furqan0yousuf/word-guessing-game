@@ -253,6 +253,7 @@ gameReference()
         val (scrollView, layout) = ElegantUi.page(this)
 
         layout.addView(ElegantUi.header(this) { confirmLeaveGame() })
+        NotificationBell.addToLayout(this, layout)
         layout.addView(ElegantUi.intro(
             this,
             "Game in progress.",
@@ -5689,6 +5690,7 @@ private inner class WordBoxSpan(
     
     override fun onDestroy() {
 
+        NotificationBell.detach(this)
         stopTimers()
 
         removeFirebaseListener()
