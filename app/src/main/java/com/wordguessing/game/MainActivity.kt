@@ -82,6 +82,7 @@ class MainActivity : Activity() {
         })
         brandRow.addView(brandText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         content.addView(brandRow)
+        NotificationBell.addToLayout(this, content)
 
         val intro = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -249,6 +250,11 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    override fun onDestroy() {
+        NotificationBell.detach(this)
+        super.onDestroy()
     }
 
     override fun onResume() {
