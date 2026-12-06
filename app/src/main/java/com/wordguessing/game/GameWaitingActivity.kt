@@ -238,6 +238,7 @@ class GameWaitingActivity : Activity() {
         val (scrollView, layout) = ElegantUi.page(this)
 
         layout.addView(ElegantUi.header(this) { confirmLeaveGame() })
+        NotificationBell.addToLayout(this, layout)
         layout.addView(ElegantUi.intro(
             this,
             "Your room is ready.",
@@ -1168,6 +1169,7 @@ override fun onBackPressed() {
 }
     
     override fun onDestroy() {
+        NotificationBell.detach(this)
         val listener = gameListener
 
         if (listener != null) {
