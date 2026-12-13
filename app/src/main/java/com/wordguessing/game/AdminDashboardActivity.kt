@@ -9,6 +9,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -457,37 +458,67 @@ class AdminDashboardActivity : Activity() {
                 val expiresAt = if (action == "suspended") {
                     System.currentTimeMillis() + 24L * 60L * 60L * 1000L
                 } else 0L
-                AlertDialog.Builder(this)
-                    .setTitle(choices[index])
-                    .setMessage("Apply this action to $targetName? Please make sure you have reviewed the report details.")
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton("Confirm") { _, _ ->
-                        val record = mapOf<String, Any>(
-                            "uid" to targetUid,
-                            "name" to targetName,
-                            "action" to action,
-                            "reason" to "Action taken after reviewing player report $reportId",
-                            "updatedAt" to ServerValue.TIMESTAMP,
-                            "updatedBy" to AdminLoginActivity.ADMIN_UID,
-                            "expiresAt" to expiresAt
-                        )
-                        database.child("playerModeration").child(targetUid).setValue(record)
-                            .addOnSuccessListener {
-                                createPlayerNotification(targetUid, targetName, action, "Action taken after reviewing your report.")
-                                updateReportStatus(reportId, FILTER_ACTION_TAKEN)
-                                Toast.makeText(this, "${choices[index]} saved for $targetName.", Toast.LENGTH_LONG).show()
-                            }
-                            .addOnFailureListener {
-                                Toast.makeText(this, "Could not save moderation action: ${it.localizedMessage ?: "Check database rules."}", Toast.LENGTH_LONG).show()
-                            }
-                    }
-                    .show()
+                requestModerationReason(targetName, choices[index]) { reason ->
+                    val record = mapOf<String, Any>(
+                        "uid" to targetUid,
+                        "name" to targetName,
+                        "action" to action,
+                        "reason" to reason,
+                        "updatedAt" to ServerValue.TIMESTAMP,
+                        "updatedBy" to AdminLoginActivity.ADMIN_UID,
+                        "expiresAt" to expiresAt
+                    )
+                    database.child("playerModeration").child(targetUid).setValue(record)
+                        .addOnSuccessListener {
+                            createPlayerNotification(targetUid, targetName, action, reason)
+                            updateReportStatus(reportId, FILTER_ACTION_TAKEN)
+                            Toast.makeText(this, "${choices[index]} saved for $targetName.", Toast.LENGTH_LONG).show()
+                        }
+                        .addOnFailureListener {
+                            Toast.makeText(this, "Could not save moderation action: ${it.localizedMessage ?: "Check database rules."}", Toast.LENGTH_LONG).show()
+                        }
+                }
             }
             .setNegativeButton("Close", null)
             .show()
     }
 
 
+
+    private fun requestModerationReason(
+        playerName: String,
+        actionLabel: String,
+        onConfirm: (String) -> Unit
+    ) {
+        val input = EditText(this).apply {
+            hint = "Explain the reason for this action"
+            minLines = 3
+            maxLines = 5
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
+                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("$actionLabel — $playerName")
+            .setMessage("Enter a clear reason. The player will see this explanation before acknowledging the notice.")
+            .setView(input)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Continue", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val reason = input.text.toString().trim()
+                if (reason.isBlank()) {
+                    input.error = "Please enter a reason."
+                } else {
+                    dialog.dismiss()
+                    onConfirm(reason)
+                }
+            }
+        }
+        dialog.show()
+    }
 
     private fun createPlayerNotification(uid: String, playerName: String, action: String, reason: String) {
         if (uid.isBlank()) return
@@ -713,38 +744,33 @@ class AdminDashboardActivity : Activity() {
                 val expiresAt = if (action == "suspended") {
                     System.currentTimeMillis() + 24L * 60L * 60L * 1000L
                 } else 0L
-                AlertDialog.Builder(this)
-                    .setTitle(choices[index])
-                    .setMessage("Apply this action to $playerName? This applies to the player's account, not just one game room.")
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton("Confirm") { _, _ ->
-                        val record = mapOf<String, Any>(
-                            "uid" to playerUid,
-                            "name" to playerName,
-                            "action" to action,
-                            "reason" to "Admin moderation after reviewing player name history",
-                            "updatedAt" to ServerValue.TIMESTAMP,
-                            "updatedBy" to AdminLoginActivity.ADMIN_UID,
-                            "expiresAt" to expiresAt
-                        )
-                        database.child("playerModeration").child(playerUid).setValue(record)
-                            .addOnSuccessListener {
-                                createPlayerNotification(playerUid, playerName, action, "Admin moderation after reviewing player name history.")
-                                Toast.makeText(
-                                    this,
-                                    "${choices[index]} saved for $playerName.",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            }
-                            .addOnFailureListener {
-                                Toast.makeText(
-                                    this,
-                                    "Could not save moderation action: ${it.localizedMessage ?: "Check database rules."}",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            }
-                    }
-                    .show()
+                requestModerationReason(playerName, choices[index]) { reason ->
+                    val record = mapOf<String, Any>(
+                        "uid" to playerUid,
+                        "name" to playerName,
+                        "action" to action,
+                        "reason" to reason,
+                        "updatedAt" to ServerValue.TIMESTAMP,
+                        "updatedBy" to AdminLoginActivity.ADMIN_UID,
+                        "expiresAt" to expiresAt
+                    )
+                    database.child("playerModeration").child(playerUid).setValue(record)
+                        .addOnSuccessListener {
+                            createPlayerNotification(playerUid, playerName, action, reason)
+                            Toast.makeText(
+                                this,
+                                "${choices[index]} saved for $playerName.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                        .addOnFailureListener {
+                            Toast.makeText(
+                                this,
+                                "Could not save moderation action: ${it.localizedMessage ?: "Check database rules."}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                }
             }
             .setNegativeButton("Close", null)
             .show()
