@@ -2236,11 +2236,11 @@ private fun setWordDisplayText(displayText: String) {
                 val isGuessed =
                     guessedLetters.contains(letter)
 
-                if (button.isSelected != isGuessed) {
-                    GameTheme.styleLetterButton(button, isGuessed)
-
-                    button.isSelected = isGuessed
-                }
+                // Reapply the full style on every refresh so letters
+                // that remain unguessed do not keep the older round's
+                // initial light-sage background.
+                GameTheme.styleLetterButton(button, isGuessed)
+                button.isSelected = isGuessed
 
                 val shouldEnable =
                     canPlay && !isGuessed
