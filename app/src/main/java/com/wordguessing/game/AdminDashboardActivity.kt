@@ -33,10 +33,14 @@ class AdminDashboardActivity : Activity() {
     private lateinit var nameHistoryContainer: LinearLayout
     private lateinit var nameHistoryEmptyText: TextView
     private lateinit var nameHistoryActionsContainer: LinearLayout
+    private lateinit var activeModerationContainer: LinearLayout
+    private lateinit var activeModerationEmptyText: TextView
     private var reportsListener: ValueEventListener? = null
     private var nameHistoryListener: ValueEventListener? = null
+    private var moderationListener: ValueEventListener? = null
     private var reportSnapshots: List<DataSnapshot> = emptyList()
     private var nameHistorySnapshots: List<DataSnapshot> = emptyList()
+    private var moderationSnapshots: List<DataSnapshot> = emptyList()
     private var selectedFilter = FILTER_ALL
     private val selectedReportIds = linkedSetOf<String>()
     private var deletingReports = false
@@ -59,11 +63,13 @@ class AdminDashboardActivity : Activity() {
         buildScreen()
         listenForReports()
         listenForPlayerNameHistory()
+        listenForPlayerModeration()
     }
 
     override fun onDestroy() {
         reportsListener?.let { database.child("playerReports").removeEventListener(it) }
         nameHistoryListener?.let { database.child("playerNameHistory").removeEventListener(it) }
+        moderationListener?.let { database.child("playerModeration").removeEventListener(it) }
         super.onDestroy()
     }
 
@@ -89,6 +95,7 @@ class AdminDashboardActivity : Activity() {
         logout.setOnClickListener {
             reportsListener?.let { database.child("playerReports").removeEventListener(it) }
             nameHistoryListener?.let { database.child("playerNameHistory").removeEventListener(it) }
+            moderationListener?.let { database.child("playerModeration").removeEventListener(it) }
             auth.signOut()
             finish()
         }
@@ -113,7 +120,20 @@ class AdminDashboardActivity : Activity() {
         }
         content.addView(countsText, matchWrap())
 
-        content.addView(sectionTitle("Player reports", dp(22)))
+        content.addView(sectionTitle("Active account bans", dp(18)))
+        activeModerationEmptyText = TextView(this).apply {
+            text = "Loading active bans..."
+            textSize = 13f
+            setTextColor(Color.rgb(105, 119, 108))
+            setPadding(0, dp(4), 0, dp(8))
+        }
+        content.addView(activeModerationEmptyText)
+        activeModerationContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        content.addView(activeModerationContainer)
+
+        content.addView(sectionTitle("Player reports", dp(18)))
         content.addView(TextView(this).apply {
             text = "Choose a filter, then expand a report to review the player and game details."
             textSize = 13f
@@ -126,8 +146,22 @@ class AdminDashboardActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         content.addView(filterContainer, matchWrap())
-        bulkActionsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), 0, dp(8)) }
+        val bulkToggle = Button(this).apply {
+            text = "Manage report deletions"
+            isAllCaps = false
+        }
+        content.addView(bulkToggle, matchWrap())
+        bulkActionsContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(4), 0, dp(6))
+            visibility = View.GONE
+        }
         content.addView(bulkActionsContainer, matchWrap())
+        bulkToggle.setOnClickListener {
+            val show = bulkActionsContainer.visibility != View.VISIBLE
+            bulkActionsContainer.visibility = if (show) View.VISIBLE else View.GONE
+            bulkToggle.text = if (show) "Hide report deletion tools" else "Manage report deletions"
+        }
 
         emptyText = TextView(this).apply {
             text = "Loading reports..."
@@ -139,13 +173,19 @@ class AdminDashboardActivity : Activity() {
         reportsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(reportsContainer)
 
-        content.addView(sectionTitle("Player Name Review", dp(30)))
-        content.addView(TextView(this).apply {
+        content.addView(sectionTitle("Player Name Review", dp(18)))
+        val nameHistoryToggle = Button(this).apply {
+            text = "Show player name history"
+            isAllCaps = false
+        }
+        content.addView(nameHistoryToggle, matchWrap())
+        val nameHistoryDescription = TextView(this).apply {
             text = "Review the display names used in every recorded game, including games that have ended. Expand an entry to see its game details."
             textSize = 13f
             setTextColor(Color.rgb(105, 119, 108))
             setPadding(0, 0, 0, dp(10))
-        })
+        }.also { it.visibility = View.GONE }
+        nameHistoryDescription.also { content.addView(it, matchWrap()) }
         nameHistoryEmptyText = TextView(this).apply {
             text = "Loading player name history..."
             textSize = 14f
@@ -160,6 +200,18 @@ class AdminDashboardActivity : Activity() {
             orientation = LinearLayout.VERTICAL
         }
         content.addView(nameHistoryContainer)
+        nameHistoryActions.visibility = View.GONE
+        nameHistoryEmptyText.visibility = View.GONE
+        nameHistoryContainer.visibility = View.GONE
+        nameHistoryToggle.setOnClickListener {
+            val show = nameHistoryContainer.visibility != View.VISIBLE
+            val visibility = if (show) View.VISIBLE else View.GONE
+            nameHistoryDescription.visibility = visibility
+            nameHistoryActions.visibility = visibility
+            nameHistoryEmptyText.visibility = visibility
+            nameHistoryContainer.visibility = visibility
+            nameHistoryToggle.text = if (show) "Hide player name history" else "Show player name history"
+        }
 
         scroll.addView(content)
         setContentView(scroll)
@@ -546,6 +598,100 @@ class AdminDashboardActivity : Activity() {
             .addOnFailureListener {
                 Toast.makeText(this, "Moderation was saved, but the player notification could not be delivered. Check Firebase rules.", Toast.LENGTH_LONG).show()
             }
+    }
+
+    private fun listenForPlayerModeration() {
+        moderationListener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                if (isFinishing || isDestroyed) return
+                moderationSnapshots = snapshot.children
+                    .filter { entry ->
+                        val action = entry.child("action").getValue(String::class.java)
+                        val expiresAt = entry.child("expiresAt").getValue(Long::class.java) ?: 0L
+                        action == "banned" || (action == "suspended" && (expiresAt == 0L || expiresAt > System.currentTimeMillis()))
+                    }
+                    .sortedByDescending { it.child("updatedAt").getValue(Long::class.java) ?: 0L }
+                renderActiveModeration()
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                if (!isFinishing && !isDestroyed) {
+                    activeModerationEmptyText.text = "Could not load active bans. Check playerModeration Firebase rules."
+                    Toast.makeText(this@AdminDashboardActivity, error.message, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        database.child("playerModeration").addValueEventListener(moderationListener!!)
+    }
+
+    private fun renderActiveModeration() {
+        if (!::activeModerationContainer.isInitialized) return
+        activeModerationContainer.removeAllViews()
+        activeModerationEmptyText.visibility = if (moderationSnapshots.isEmpty()) View.VISIBLE else View.GONE
+        activeModerationEmptyText.text = if (moderationSnapshots.isEmpty()) {
+            "No active account suspensions or permanent bans."
+        } else {
+            ""
+        }
+
+        moderationSnapshots.forEach { entry ->
+            val uid = entry.key ?: return@forEach
+            val name = entry.child("name").getValue(String::class.java) ?: "Unknown player"
+            val action = entry.child("action").getValue(String::class.java) ?: return@forEach
+            val reason = entry.child("reason").getValue(String::class.java).orEmpty()
+            val expiresAt = entry.child("expiresAt").getValue(Long::class.java) ?: 0L
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(9), dp(12), dp(9))
+                setBackgroundColor(Color.WHITE)
+            }
+            card.addView(TextView(this).apply {
+                text = "$name — " + if (action == "banned") "Permanently banned" else "Suspended for 24 hours"
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.rgb(53, 75, 63))
+            })
+            if (action == "suspended" && expiresAt > 0L) {
+                card.addView(TextView(this).apply {
+                    text = "Ends: ${formatDate(expiresAt)}"
+                    textSize = 12f
+                    setTextColor(Color.rgb(105, 119, 108))
+                })
+            }
+            if (reason.isNotBlank()) {
+                card.addView(TextView(this).apply {
+                    text = "Reason: $reason"
+                    textSize = 12f
+                    setTextColor(Color.rgb(105, 119, 108))
+                })
+            }
+            val unban = Button(this).apply {
+                text = "Unban player"
+                isAllCaps = false
+            }
+            card.addView(unban, matchWrap())
+            unban.setOnClickListener { confirmUnbanPlayer(uid, name) }
+            activeModerationContainer.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(8)
+            })
+        }
+    }
+
+    private fun confirmUnbanPlayer(uid: String, playerName: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Unban $playerName?")
+            .setMessage("This will remove the account suspension or permanent ban. No warning will be sent.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Unban") { _, _ ->
+                database.child("playerModeration").child(uid).removeValue()
+                    .addOnSuccessListener {
+                        Toast.makeText(this, "$playerName has been unbanned and can join online games again.", Toast.LENGTH_LONG).show()
+                    }
+                    .addOnFailureListener {
+                        Toast.makeText(this, "Could not unban player: ${it.localizedMessage ?: "Check Firebase rules."}", Toast.LENGTH_LONG).show()
+                    }
+            }
+            .show()
     }
 
     private fun renderNameHistoryActions() {
