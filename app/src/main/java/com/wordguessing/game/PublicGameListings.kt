@@ -18,6 +18,7 @@ object PublicGameListings {
     fun publishWaitingRoom(
         database: FirebaseDatabase,
         gameCode: String,
+        hostUid: String,
         hostName: String,
         category: String,
         wordSelection: String,
@@ -30,6 +31,7 @@ object PublicGameListings {
     ) {
         val listing = mapOf<String, Any>(
             "gameCode" to gameCode,
+            "hostUid" to hostUid,
             "hostName" to hostName,
             "category" to category,
             "wordSelection" to wordSelection,
@@ -107,6 +109,7 @@ object PublicGameListings {
         publishWaitingRoom(
             database = database,
             gameCode = gameCode,
+            hostUid = hostUid,
             hostName = snapshot.child("hostName")
                 .getValue(String::class.java).orEmpty(),
             category = snapshot.child("category")
