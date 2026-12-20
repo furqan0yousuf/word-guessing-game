@@ -106,10 +106,13 @@ object PublicGameListings {
             return
         }
 
+        val listingHostUid = hostUid.ifBlank { currentUid }
+        if (listingHostUid.isBlank()) return
+
         publishWaitingRoom(
             database = database,
             gameCode = gameCode,
-            hostUid = hostUid,
+            hostUid = listingHostUid,
             hostName = snapshot.child("hostName")
                 .getValue(String::class.java).orEmpty(),
             category = snapshot.child("category")
