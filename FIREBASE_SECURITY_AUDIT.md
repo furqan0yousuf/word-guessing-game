@@ -114,3 +114,11 @@ This is a path inventory, not yet a complete authorization specification. In par
 4. Add narrowly scoped rules for the listing path, test allowed and denied writes, then publish only with the user's approval.
 5. Only after those steps, migrate the public-room browser from `/games` to `/publicGameListings`.
 
+### Additional listing lifecycle hooks implemented
+
+- After a successful join, the client refreshes the public listing's player count and removes the listing if the room has reached capacity.
+- Both first-round initialization and subsequent-round start paths remove the public listing after the room's status update succeeds.
+- These operations are best-effort until the dedicated path is authorized by Firebase rules.
+- The old `/games` public browser remains enabled. The new listing path is not yet used for discovery.
+- Room-leave, host-transfer, abandoned-room cleanup, and all deletion edge cases still need lifecycle coverage before switching discovery.
+
