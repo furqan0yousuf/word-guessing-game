@@ -132,3 +132,12 @@ This is a path inventory, not yet a complete authorization specification. In par
 - Abandoned public-room deletion now removes its listing after the deletion transaction commits.
 - These are still best-effort writes under the existing rules. The public browser has not been switched, and no Firebase rules have been changed or published.
 - A build and two-device lifecycle test are required before proceeding to the dedicated listing rules.
+
+### Public listing ownership field
+
+- Added `hostUid` to each public listing as the sole user identifier needed for Firebase ownership checks. No other player UIDs or private room fields are copied into the listing.
+- Public listing creation includes the authenticated creator's UID.
+- Waiting-room synchronization verifies the signed-in user is the current host before publishing or refreshing.
+- Join clients no longer write the listing after joining. The host's waiting-room listener observes the updated room and refreshes the player count; Firebase rules will reject non-host writes.
+- Intended dedicated rules must allow authenticated reads and restrict create/update/delete to the UID stored as `hostUid`. Deletion of abandoned listings when the host is no longer present needs explicit handling before final rules are approved.
+- Do not publish rules until stale-listing cleanup behavior and two-device tests are reviewed.
