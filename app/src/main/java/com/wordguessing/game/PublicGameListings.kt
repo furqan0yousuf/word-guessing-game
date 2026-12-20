@@ -54,6 +54,78 @@ object PublicGameListings {
             }
     }
 
+
+    /**
+     * Rebuild a listing from the authoritative room snapshot. Only the
+     * current host should call this method. Non-waiting, private, full, or
+     * deleted rooms must not remain discoverable.
+     */
+    fun syncWaitingRoom(
+        database: FirebaseDatabase,
+        gameCode: String,
+        snapshot: com.google.firebase.database.DataSnapshot
+    ) {
+        if (!snapshot.exists()) {
+            remove(database, gameCode)
+            return
+        }
+
+        val status = snapshot.child("status")
+            .getValue(String::class.java) ?: "waiting"
+        val isPublic =
+            snapshot.child("isPublic").getValue(Boolean::class.java)
+                ?: (snapshot.child("roomType").getValue(String::class.java)
+                    ?.equals("public", ignoreCase = true) == true)
+
+        if (status != "waiting" || !isPublic) {
+            remove(database, gameCode)
+            return
+        }
+
+        val hostUid = snapshot.child("hostUid")
+            .getValue(String::class.java).orEmpty()
+        val currentUid = com.google.firebase.auth.FirebaseAuth
+            .getInstance().currentUser?.uid.orEmpty()
+        val hostIsCurrentUser = if (hostUid.isNotBlank()) {
+            hostUid == currentUid
+        } else {
+            snapshot.child("players").child(currentUid)
+                .child("isHost").getValue(Boolean::class.java) == true
+        }
+        if (!hostIsCurrentUser) return
+
+        val players = snapshot.child("players").children.count()
+        val capacity = snapshot.child("roomCapacity")
+            .getValue(Int::class.java)
+            ?: snapshot.child("maxPlayers").getValue(Int::class.java) ?: 2
+
+        if (players >= capacity) {
+            remove(database, gameCode)
+            return
+        }
+
+        publishWaitingRoom(
+            database = database,
+            gameCode = gameCode,
+            hostName = snapshot.child("hostName")
+                .getValue(String::class.java).orEmpty(),
+            category = snapshot.child("category")
+                .getValue(String::class.java).orEmpty(),
+            wordSelection = snapshot.child("wordSelection")
+                .getValue(String::class.java).orEmpty(),
+            secondsPerTurn = snapshot.child("secondsPerTurn")
+                .getValue(Int::class.java) ?: 20,
+            totalTurns = snapshot.child("totalTurns")
+                .getValue(Int::class.java) ?: 0,
+            currentPlayers = players,
+            roomCapacity = capacity,
+            maxPlayers = snapshot.child("maxPlayers")
+                .getValue(Int::class.java) ?: 2,
+            createdAt = snapshot.child("createdAt")
+                .getValue(Long::class.java) ?: System.currentTimeMillis()
+        )
+    }
+
     fun remove(database: FirebaseDatabase, gameCode: String) {
         database.getReference("publicGameListings")
             .child(gameCode)
