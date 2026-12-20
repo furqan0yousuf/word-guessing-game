@@ -96,3 +96,21 @@ The initial directory-level review found the direct game-room operations concent
 
 This is a path inventory, not yet a complete authorization specification. In particular, transaction code must be reviewed field by field to determine which fields are read and modified together, and whether the transaction can be safely split without race conditions.
 
+## Implementation progress: safe listing dual-write started
+
+- Added `PublicGameListings.kt`, a small helper that writes a deliberately minimal public-room summary to `publicGameListings/{gameCode}`.
+- Updated `CreateGameActivity.kt` to attempt this listing write after a public room is successfully created.
+- The listing contains only: game code, host display name, category, word-selection label, turn settings, player counts/capacity, creation time, and waiting/public flags.
+- It deliberately excludes: password, host/player UID, manual word, secret word, banned-player records, and gameplay state.
+- Listing writes are best-effort and do not block room creation if the currently published rules reject the new path.
+- The existing public-room browser still reads `/games`. No read-path switch has happened.
+- No Firebase rules have been changed or published.
+
+### Next implementation tasks before enabling listing-based discovery
+
+1. Add and verify listing updates when players join and leave, and when a room reaches capacity.
+2. Remove listings when a public room starts, is abandoned/deleted, or otherwise stops accepting public players.
+3. Confirm every room-start and room-deletion path, including host recovery and active-game exit paths.
+4. Add narrowly scoped rules for the listing path, test allowed and denied writes, then publish only with the user's approval.
+5. Only after those steps, migrate the public-room browser from `/games` to `/publicGameListings`.
+
