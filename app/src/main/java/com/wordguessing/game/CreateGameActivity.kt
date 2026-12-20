@@ -626,6 +626,7 @@ class CreateGameActivity : Activity() {
                             PublicGameListings.publishWaitingRoom(
                                 database = database,
                                 gameCode = gameCode,
+                                hostUid = uid,
                                 hostName = playerName,
                                 category = selectedCategory,
                                 wordSelection = selectedWordSelection,
