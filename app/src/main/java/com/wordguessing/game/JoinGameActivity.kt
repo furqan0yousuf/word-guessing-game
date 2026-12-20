@@ -326,8 +326,10 @@ class JoinGameActivity : Activity() {
             return
         }
 
-        val gamesReference =
-            database.getReference("games")
+        // Public discovery reads only the minimal listing records.
+        // It no longer scans the full /games database.
+        val listingsReference =
+            database.getReference("publicGameListings")
 
         gamesListener =
             object : ValueEventListener {
@@ -335,104 +337,37 @@ class JoinGameActivity : Activity() {
                 override fun onDataChange(
                     snapshot: DataSnapshot
                 ) {
-
                     publicGamesContainer.removeAllViews()
 
                     var foundGames = 0
 
-                    val gameList =
-                        snapshot.children
-                            .toList()
-                            .sortedByDescending {
-                                it.child("createdAt")
-                                    .getValue(Long::class.java)
-                                    ?: 0L
-                            }
+                    val gameList = snapshot.children
+                        .toList()
+                        .sortedByDescending {
+                            it.child("createdAt")
+                                .getValue(Long::class.java) ?: 0L
+                        }
 
                     for (game in gameList) {
-
-                        val status =
-                            game.child("status")
-                                .getValue(String::class.java)
-                                ?: "waiting"
-
-                        if (status != "waiting") {
+                        if (game.child("status").getValue(String::class.java) != "waiting") {
                             continue
                         }
 
-                        val isPublic =
-                            game.child("isPublic")
-                                .getValue(Boolean::class.java)
-                                ?: (
-                                    game.child("roomType")
-                                        .getValue(String::class.java)
-                                        ?.lowercase() == "public"
-                                )
-
-                        if (!isPublic) {
+                        if (game.child("isPublic").getValue(Boolean::class.java) != true) {
                             continue
                         }
 
-// Hide abandoned public rooms and start the
-// 10-minute grace period when needed.
-val hostPlayersSnapshot = game.child("players")
-val hostUid = game.child("hostUid")
-    .getValue(String::class.java) ?: ""
+                        val gameCode = game.child("gameCode")
+                            .getValue(String::class.java) ?: game.key ?: continue
 
-val hostExists =
-    if (hostUid.isNotBlank()) {
-        hostPlayersSnapshot.child(hostUid).exists()
-    } else {
-        hostPlayersSnapshot.children.any {
-            it.child("isHost")
-                .getValue(Boolean::class.java) == true
-        }
-    }
+                        val maxPlayers = game.child("maxPlayers")
+                            .getValue(Int::class.java) ?: 2
 
+                        val roomCapacity = game.child("roomCapacity")
+                            .getValue(Int::class.java) ?: maxPlayers
 
-if (!hostExists) {
-    val gameCode = game.key ?: continue
-
-    val disconnectedAt =
-        game.child("hostDisconnectedAt")
-            .getValue(Long::class.java)
-
-    if (disconnectedAt == null) {
-        database.getReference("games")
-            .child(gameCode)
-            .child("hostDisconnectedAt")
-            .setValue(ServerValue.TIMESTAMP)
-    } else if (
-        System.currentTimeMillis() - disconnectedAt >=
-        10 * 60 * 1000L
-    ) {
-        deleteAbandonedPublicGame(gameCode)
-    }
-
-    continue
-}
-
-                        val gameCode =
-                            game.key ?: continue
-
-                        val maxPlayers =
-                            game.child("maxPlayers")
-                                .getValue(Int::class.java)
-                                ?: 2
-
-                        val roomCapacity =
-                            game.child("roomCapacity")
-                                .getValue(Int::class.java)
-                                ?: maxPlayers
-
-                        val players =
-                            game.child("players")
-
-                        var totalPlayers = 0
-
-                        for (ignored in players.children) {
-                            totalPlayers++
-                        }
+                        val totalPlayers = game.child("currentPlayers")
+                            .getValue(Int::class.java) ?: 1
 
                         if (totalPlayers >= roomCapacity) {
                             continue
@@ -450,49 +385,26 @@ if (!hostExists) {
                     }
 
                     if (foundGames == 0) {
-
-                        val emptyText =
-                            TextView(this@JoinGameActivity)
-
-                        emptyText.text =
-                            "No public games are currently available."
-
+                        val emptyText = TextView(this@JoinGameActivity)
+                        emptyText.text = "No public games are currently available."
                         emptyText.textSize = 17f
                         emptyText.gravity = Gravity.CENTER
-
-                        emptyText.setPadding(
-                            0,
-                            20,
-                            0,
-                            20
-                        )
-
+                        emptyText.setPadding(0, 20, 0, 20)
                         publicGamesContainer.addView(emptyText)
                     }
                 }
 
-                override fun onCancelled(
-                    error: DatabaseError
-                ) {
-
+                override fun onCancelled(error: DatabaseError) {
                     publicGamesContainer.removeAllViews()
-
-                    val errorText =
-                        TextView(this@JoinGameActivity)
-
-                    errorText.text =
-                        "Unable to load public games."
-
+                    val errorText = TextView(this@JoinGameActivity)
+                    errorText.text = "Unable to load public games."
                     errorText.textSize = 17f
                     errorText.gravity = Gravity.CENTER
-
                     publicGamesContainer.addView(errorText)
                 }
             }
 
-        gamesReference.addValueEventListener(
-            gamesListener!!
-        )
+        listingsReference.addValueEventListener(gamesListener!!)
     }
 
     private fun addPublicGameCard(
@@ -570,16 +482,9 @@ if (!hostExists) {
                 .getValue(Int::class.java)
                 ?: 0
 
-        /*
-         * Avoid reading the private password merely to
-         * decide whether a room requires one.
-         */
-        val hasPassword =
-            game.child("roomType")
-                .getValue(String::class.java)
-                ?.lowercase() == "private" ||
-            game.child("isPublic")
-                .getValue(Boolean::class.java) == false
+        // This screen displays public listings only; private-room
+        // passwords are never part of a public listing.
+        val hasPassword = false
 
         val codeText =
             TextView(this)
