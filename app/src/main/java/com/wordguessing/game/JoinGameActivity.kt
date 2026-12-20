@@ -1279,51 +1279,9 @@ joinButton.setOnClickListener {
                             val gameSnapshot =
                                 currentData ?: snapshot
 
-                            // Keep the separate public summary in sync after
-                            // a successful join. This remains best-effort
-                            // until the new Firebase path rules are published.
-                            val joinedIsPublic =
-                                gameSnapshot.child("isPublic")
-                                    .getValue(Boolean::class.java) == true ||
-                                    gameSnapshot.child("roomType")
-                                        .getValue(String::class.java)
-                                        ?.equals("public", ignoreCase = true) == true
-                            if (joinedIsPublic &&
-                                gameSnapshot.child("status")
-                                    .getValue(String::class.java) == "waiting"
-                            ) {
-                                val joinedPlayers = gameSnapshot.child("players")
-                                    .children.count()
-                                val listingCapacity = gameSnapshot.child("roomCapacity")
-                                    .getValue(Int::class.java)
-                                    ?: gameSnapshot.child("maxPlayers")
-                                        .getValue(Int::class.java) ?: 2
-                                if (joinedPlayers >= listingCapacity) {
-                                    PublicGameListings.remove(database, gameCode)
-                                } else {
-                                    PublicGameListings.publishWaitingRoom(
-                                        database = database,
-                                        gameCode = gameCode,
-                                        hostName = gameSnapshot.child("hostName")
-                                            .getValue(String::class.java).orEmpty(),
-                                        category = gameSnapshot.child("category")
-                                            .getValue(String::class.java).orEmpty(),
-                                        wordSelection = gameSnapshot.child("wordSelection")
-                                            .getValue(String::class.java).orEmpty(),
-                                        secondsPerTurn = gameSnapshot.child("secondsPerTurn")
-                                            .getValue(Int::class.java) ?: 20,
-                                        totalTurns = gameSnapshot.child("totalTurns")
-                                            .getValue(Int::class.java) ?: 0,
-                                        currentPlayers = joinedPlayers,
-                                        roomCapacity = listingCapacity,
-                                        maxPlayers = gameSnapshot.child("maxPlayers")
-                                            .getValue(Int::class.java) ?: 2,
-                                        createdAt = gameSnapshot.child("createdAt")
-                                            .getValue(Long::class.java)
-                                            ?: System.currentTimeMillis()
-                                    )
-                                }
-                            }
+                            // The room host's waiting-room listener owns the
+                            // public listing. Joining clients must not write it;
+                            // Firebase rules will enforce host-only ownership.
 
                             val joinedPlayer = gameSnapshot.child("players").child(uid)
                             val joinedAt = joinedPlayer.child("joinedAt")
