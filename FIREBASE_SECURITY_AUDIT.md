@@ -69,3 +69,30 @@ Evaluate App Check separately after confirming the current Firebase product supp
 - No Kotlin source files changed in this step.
 - No Firebase rules changed or published.
 - Existing live rules remain in place until the client migration and test gates are complete.
+
+## Expanded access inventory (confirmed in source review)
+
+The first source pass also checked the app's dashboard and notification components. The following additional paths are confirmed:
+
+| File | Confirmed database paths / operations | Security implications |
+|---|---|---|
+| `AdminDashboardActivity.kt` | `playerReports/{id}` (delete/update/listen); `playerModeration/{uid}` (create/listen/delete); `playerNotifications/{uid}/{id}` (create); `playerNameHistory/{id}` (delete/listen) | These are separate admin/moderation paths and should remain separate from room data. Admin-only actions must be enforced by rules, not by hiding dashboard controls. |
+| `NotificationBell.kt` | Listens at `playerNotifications/{uid}` | Notification reads should remain scoped to the signed-in player's UID, plus the explicitly authorized admin path. |
+| `NotificationCenterActivity.kt` | Listens at `playerNotifications/{uid}`; writes `playerNotifications/{uid}/{id}/read` | A player should only be able to change their own notification's read flag, not notification contents or another player's notifications. |
+| `GameWaitingActivity.kt` | In addition to room operations: creates `playerReports/{id}`; creates `playerNotifications/{targetUid}/{id}` for moderation actions | Report creation and host-issued notification writes need independent validation. |
+| `OnlineGameRoundActivity.kt` | In addition to room-wide game transactions: creates `playerReports/{id}`; uses room-level ban/unban operations | Active-game moderation has a second implementation and must be migrated consistently with waiting-room moderation. |
+
+The initial directory-level review found the direct game-room operations concentrated in `CreateGameActivity.kt`, `JoinGameActivity.kt`, `GameWaitingActivity.kt`, and `OnlineGameRoundActivity.kt`. The app's dashboard and notification components use the separate moderation/notification roots listed above. A final repository-wide search and a field-by-field transaction review are still required before declaring the inventory complete.
+
+### Confirmed path-level inventory
+
+- `games`: complete room creation, whole-root public-room discovery, whole-room listeners/reads, whole-room transactions, and multi-location disconnect updates.
+- `games/{gameCode}/players/{uid}`: player records, presence, disconnect removal, host flags, and player removal.
+- `games/{gameCode}/bannedPlayers/{uid}`: room ban and unban state.
+- `playerModeration/{uid}`: global player moderation state.
+- `playerReports/{reportId}`: player-created reports and admin review/update/delete.
+- `playerNotifications/{uid}/{notificationId}`: player notification delivery and owner read state.
+- `playerNameHistory`: player name history creation and admin review/delete.
+
+This is a path inventory, not yet a complete authorization specification. In particular, transaction code must be reviewed field by field to determine which fields are read and modified together, and whether the transaction can be safely split without race conditions.
+
