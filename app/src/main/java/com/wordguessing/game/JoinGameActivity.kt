@@ -1558,7 +1558,11 @@ private fun deleteAbandonedPublicGame(
                 committed: Boolean,
                 currentData: DataSnapshot?
             ) {
-                // No action needed here.
+                if (error == null && committed &&
+                    (currentData == null || !currentData.exists())
+                ) {
+                    PublicGameListings.remove(database, gameCode)
+                }
             }
         }
     )
