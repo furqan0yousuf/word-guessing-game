@@ -182,7 +182,17 @@ class GameWaitingActivity : Activity() {
                         committed: Boolean,
                         currentData: DataSnapshot?
                     ) {
-                        // The Firebase listener refreshes the waiting room.
+                        // The new host refreshes the public listing from the
+                        // committed room state; an empty room removes its listing.
+                        if (committed && error == null) {
+                            if (currentData == null || !currentData.exists()) {
+                                PublicGameListings.remove(database, gameCode)
+                            } else {
+                                PublicGameListings.syncWaitingRoom(
+                                    database, gameCode, currentData
+                                )
+                            }
+                        }
                     }
                 },
                 false
@@ -418,6 +428,7 @@ class GameWaitingActivity : Activity() {
 
                 updateStatus(snapshot)
                 updatePlayerDisplay(snapshot)
+                PublicGameListings.syncWaitingRoom(database, gameCode, snapshot)
                 repairWaitingRoomHost(snapshot)
             }
 
@@ -1172,6 +1183,9 @@ private fun leaveGame() {
                     return
                 }
 
+                if (currentData == null || !currentData.exists()) {
+                    PublicGameListings.remove(database, gameCode)
+                }
                 finish()
             }
         },
