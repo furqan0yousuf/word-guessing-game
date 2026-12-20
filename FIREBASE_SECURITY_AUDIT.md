@@ -122,3 +122,13 @@ This is a path inventory, not yet a complete authorization specification. In par
 - The old `/games` public browser remains enabled. The new listing path is not yet used for discovery.
 - Room-leave, host-transfer, abandoned-room cleanup, and all deletion edge cases still need lifecycle coverage before switching discovery.
 
+### Waiting-room listing lifecycle coverage added
+
+- Added `PublicGameListings.syncWaitingRoom(...)`, which derives the public summary from the current room snapshot and publishes only when the room is public, still waiting, below capacity, and the signed-in client is the current host.
+- The helper removes listings for missing, private, non-waiting, or full rooms.
+- The waiting-room listener now asks the helper to keep the listing synchronized. Non-host clients do not publish listings.
+- Host-recovery transaction completion now synchronizes or removes the listing from the committed room state.
+- Leaving the waiting room removes the listing when the departing player was the last player. If the host transfers to another player, the new host's waiting-room listener republishes the updated host and player count.
+- Abandoned public-room deletion now removes its listing after the deletion transaction commits.
+- These are still best-effort writes under the existing rules. The public browser has not been switched, and no Firebase rules have been changed or published.
+- A build and two-device lifecycle test are required before proceeding to the dedicated listing rules.
