@@ -141,3 +141,13 @@ This is a path inventory, not yet a complete authorization specification. In par
 - Join clients no longer write the listing after joining. The host's waiting-room listener observes the updated room and refreshes the player count; Firebase rules will reject non-host writes.
 - Intended dedicated rules must allow authenticated reads and restrict create/update/delete to the UID stored as `hostUid`. Deletion of abandoned listings when the host is no longer present needs explicit handling before final rules are approved.
 - Do not publish rules until stale-listing cleanup behavior and two-device tests are reviewed.
+
+## Implementation progress: public discovery moved off the game root
+
+- Updated `JoinGameActivity.kt` to listen to `publicGameListings` instead of scanning the full `games` root.
+- The public-room cards now use the summary fields `gameCode`, `hostName`, `category`, `wordSelection`, `secondsPerTurn`, `totalTurns`, `currentPlayers`, `roomCapacity`, `maxPlayers`, and `createdAt`.
+- Removed the discovery screen's dependency on reading each room's player list and host presence. Abandoned-room cleanup still needs a separate, authorized lifecycle design; the listing browser must not mutate private room state.
+- This change is committed on `family-friendly-review`; it has not been built or tested yet.
+- The currently published rules do not grant access to `publicGameListings`, so public discovery will not work with this code until the dedicated listing rules are reviewed, tested, and published.
+- This is a migration step, not a security completion. The broad `games` read/write grant remains live, and the listing currently contains `hostUid` for ownership. We must review whether to move that ownership metadata to a non-public path before finalizing listing rules.
+- Do not publish the earlier proposed listing rules as-is. In particular, checking the listing's `hostUid` against `games/{gameCode}/hostUid` is not a trustworthy ownership check while all authenticated clients can write the entire `games` subtree.
