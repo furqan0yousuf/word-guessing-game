@@ -619,6 +619,25 @@ class CreateGameActivity : Activity() {
                 gameReference.setValue(gameData)
                     .addOnSuccessListener {
 
+                        // Dual-write only: public discovery still uses the
+                        // existing /games path until listing lifecycle and
+                        // Firebase rules migration are fully tested.
+                        if (isPublic) {
+                            PublicGameListings.publishWaitingRoom(
+                                database = database,
+                                gameCode = gameCode,
+                                hostName = playerName,
+                                category = selectedCategory,
+                                wordSelection = selectedWordSelection,
+                                secondsPerTurn = selectedTime,
+                                totalTurns = selectedTotalTurns,
+                                currentPlayers = 1,
+                                roomCapacity = roomCapacity,
+                                maxPlayers = playerCount,
+                                createdAt = currentTime
+                            )
+                        }
+
                         val nameHistory = mapOf<String, Any>(
                             "playerUid" to uid,
                             "playerName" to playerName,
