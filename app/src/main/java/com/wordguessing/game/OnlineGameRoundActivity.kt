@@ -1629,6 +1629,11 @@ gameReference()
             .updateChildren(
                 updates
             )
+            .addOnSuccessListener {
+                // A room stops being publicly discoverable as soon as
+                // its first round starts.
+                PublicGameListings.remove(database, gameCode)
+            }
     }
 
     private fun chooseOnlineWord():
@@ -5172,6 +5177,11 @@ private fun setWordDisplayText(displayText: String) {
             .updateChildren(
                 updates
             )
+            .addOnSuccessListener {
+                // A room stops being publicly discoverable as soon as
+                // its first round starts.
+                PublicGameListings.remove(database, gameCode)
+            }
     }
 
     private fun isActuallyHost():
