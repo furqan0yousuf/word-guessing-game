@@ -198,3 +198,52 @@ Commit: `16953abf6b9ab13da6e396dd4eb7cfb86c81c862`
 - This is a data-separation improvement only. The new owner path is not yet protected by production rules, and the app's existing broad `/games` permissions remain unchanged.
 - Do not publish listing rules or switch on public listing access yet. The next security work must define and test who may create, update, transfer, and delete both listing records, including stale-room cleanup, without trusting client-writable ownership data.
 - No Firebase rules were changed or published. No build or device test has been performed for this commit.
+
+
+## Follow-up implementation: transaction-level access inventory
+
+This pass reviewed the current transaction call sites in the four room activities. It confirms that the migration cannot safely be performed by changing rules alone.
+
+### Room creation
+
+`CreateGameActivity.kt` creates the entire `games/{gameCode}` object in one write. The initial object includes:
+- Room identity and host identity: `gameCode`, `hostUid`, `hostName`.
+- Visibility and capacity: `roomType`, `isPublic`, `maxPlayers`, `roomCapacity`.
+- Game settings: `waitingPlayerGuesses`, `wordSelection`, `category`, `secondsPerTurn`, `totalTurns`, `nextWordMaster`.
+- Sensitive values: `manualWord`, `password`.
+- Lifecycle: `status`, `createdAt`, `lastPlayedAt`.
+- Initial `players/{uid}` profile and host state.
+
+This initial write must be redesigned together with any new path-level rules. The client must not be allowed to choose arbitrary host identity or write a complete room object without validation.
+
+### Joining and abandoned-room cleanup
+
+`JoinGameActivity.kt` currently runs a transaction at the entire room path. The join transaction reads room status, visibility, player list, room bans, host presence, password, and capacity; it then adds or updates the joining player's record and related room lifecycle state. The password comparison is repeated inside the transaction, but it is still client-side logic and is not a trusted server-side password check.
+
+The abandoned-public-room cleanup is also a whole-room transaction. It checks public visibility, waiting status, host absence, and the host-disconnect timestamp before deleting the entire room. It must not be replaced with a broad client delete permission.
+
+### Waiting-room operations
+
+`GameWaitingActivity.kt` uses whole-room transactions for:
+- Host recovery and transfer, including `hostUid`, `hostName`, player `isHost` flags, and `hostDisconnectedAt`.
+- Host moderation, which removes a player and may add `bannedPlayers/{uid}`.
+- Unban, which removes `bannedPlayers/{uid}`.
+- Leaving, which removes `players/{uid}`, may transfer host ownership, and deletes the room when empty.
+
+The same activity separately writes reports and player notifications. Those paths must retain their own rules and must not become writable merely because a player is a room participant.
+
+### Active-game operations
+
+`OnlineGameRoundActivity.kt` has multiple whole-room transactions for:
+- Host and player-state repair, host transfer, word-master repair, active-player state, and turn-state recovery.
+- In-game kick/ban and unban.
+- Letter guesses and phase/turn transitions, including reads and changes involving `secretWord`, scores, phase, status, and turn timers.
+- Additional guess/turn/round transitions and player departure, including host/word-master/current-player reassignment and room deletion when empty.
+
+There are also room-wide listeners and multi-location disconnect writes. A narrow child-read rule would break these clients while they continue to consume whole-room snapshots.
+
+### Migration decision
+
+The next implementation step should be a coordinated client data-model migration, not a Firebase rules-only change. Before splitting the room into separate paths, each transaction must be rewritten so that its atomicity is preserved. In particular, joining, leaving, host transfer, bans, and turn progression currently depend on multiple fields being read and changed together.
+
+No rules should be published based on this inventory alone. The current broad `/games` grant remains a release blocker until these client operations have been migrated and tested.
