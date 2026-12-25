@@ -1,15 +1,17 @@
 package com.wordguessing.game
 
 import android.util.Log
+import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.auth.FirebaseAuth
 
 /**
  * Public, non-sensitive summary records used only for public-room discovery.
  *
- * This is a dual-write migration step. The existing /games browser remains
- * active until the listing lifecycle and Firebase rules have been migrated
- * and tested. Never put passwords, UIDs, manual words, secret words, or
- * internal game state in this node.
+ * Ownership metadata is stored separately from the public listing so a public
+ * listing reader does not receive the host's Firebase UID. The owner path is
+ * not yet protected by production rules; do not enable public listing reads
+ * until the complete authorization migration and rules tests are finished.
  */
 object PublicGameListings {
 
@@ -31,7 +33,6 @@ object PublicGameListings {
     ) {
         val listing = mapOf<String, Any>(
             "gameCode" to gameCode,
-            "hostUid" to hostUid,
             "hostName" to hostName,
             "category" to category,
             "wordSelection" to wordSelection,
@@ -45,17 +46,24 @@ object PublicGameListings {
             "isPublic" to true
         )
 
+        // Keep the UID out of the publicly readable summary. Write owner
+        // metadata first so a listing is not intentionally published without
+        // its companion ownership record. Both writes remain best-effort
+        // until dedicated rules are implemented and tested.
+        database.getReference("publicGameListingOwners")
+            .child(gameCode)
+            .setValue(mapOf("hostUid" to hostUid))
+            .addOnFailureListener { error ->
+                Log.w(TAG, "Could not publish public room ownership metadata.", error)
+            }
+
         database.getReference("publicGameListings")
             .child(gameCode)
             .setValue(listing)
             .addOnFailureListener { error ->
-                // Listing writes are intentionally best-effort during the
-                // migration; room creation must continue to work with the
-                // currently published Firebase rules.
                 Log.w(TAG, "Could not publish public room listing.", error)
             }
     }
-
 
     /**
      * Rebuild a listing from the authoritative room snapshot. Only the
@@ -65,7 +73,7 @@ object PublicGameListings {
     fun syncWaitingRoom(
         database: FirebaseDatabase,
         gameCode: String,
-        snapshot: com.google.firebase.database.DataSnapshot
+        snapshot: DataSnapshot
     ) {
         if (!snapshot.exists()) {
             remove(database, gameCode)
@@ -86,8 +94,7 @@ object PublicGameListings {
 
         val hostUid = snapshot.child("hostUid")
             .getValue(String::class.java).orEmpty()
-        val currentUid = com.google.firebase.auth.FirebaseAuth
-            .getInstance().currentUser?.uid.orEmpty()
+        val currentUid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
         val hostIsCurrentUser = if (hostUid.isNotBlank()) {
             hostUid == currentUid
         } else {
@@ -138,6 +145,13 @@ object PublicGameListings {
             .removeValue()
             .addOnFailureListener { error ->
                 Log.w(TAG, "Could not remove public room listing.", error)
+            }
+
+        database.getReference("publicGameListingOwners")
+            .child(gameCode)
+            .removeValue()
+            .addOnFailureListener { error ->
+                Log.w(TAG, "Could not remove public room ownership metadata.", error)
             }
     }
 }
