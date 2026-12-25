@@ -53,15 +53,16 @@ object PublicGameListings {
         database.getReference("publicGameListingOwners")
             .child(gameCode)
             .setValue(mapOf("hostUid" to hostUid))
+            .addOnSuccessListener {
+                database.getReference("publicGameListings")
+                    .child(gameCode)
+                    .setValue(listing)
+                    .addOnFailureListener { error ->
+                        Log.w(TAG, "Could not publish public room listing.", error)
+                    }
+            }
             .addOnFailureListener { error ->
                 Log.w(TAG, "Could not publish public room ownership metadata.", error)
-            }
-
-        database.getReference("publicGameListings")
-            .child(gameCode)
-            .setValue(listing)
-            .addOnFailureListener { error ->
-                Log.w(TAG, "Could not publish public room listing.", error)
             }
     }
 
