@@ -619,9 +619,9 @@ class CreateGameActivity : Activity() {
                 gameReference.setValue(gameData)
                     .addOnSuccessListener {
 
-                        // Dual-write only: public discovery still uses the
-                        // existing /games path until listing lifecycle and
-                        // Firebase rules migration are fully tested.
+                        // Publish only the separate, non-sensitive discovery
+                        // summary. The room record remains the gameplay source
+                        // until the broader room-data migration is completed.
                         if (isPublic) {
                             PublicGameListings.publishWaitingRoom(
                                 database = database,
