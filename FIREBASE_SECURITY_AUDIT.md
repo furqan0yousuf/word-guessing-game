@@ -186,3 +186,15 @@ The public listing helper currently includes `hostUid` in the listing record, de
 - This code change is committed but not yet built or tested.
 - Existing published Firebase rules remain unchanged.
 - No Firebase rules should be published until the owner metadata and `/games` authorization migration are complete.
+
+## Follow-up implementation: public listing UID separation
+
+Commit: `16953abf6b9ab13da6e396dd4eb7cfb86c81c862`
+
+- Removed `hostUid` from the public `publicGameListings/{gameCode}` summary.
+- Added a separate `publicGameListingOwners/{gameCode}` record containing the host UID.
+- Updated the shared listing helper so host ownership metadata is written separately and removed alongside the public listing during cleanup.
+- The public listing continues to contain only display/configuration/count fields needed by the room browser.
+- This is a data-separation improvement only. The new owner path is not yet protected by production rules, and the app's existing broad `/games` permissions remain unchanged.
+- Do not publish listing rules or switch on public listing access yet. The next security work must define and test who may create, update, transfer, and delete both listing records, including stale-room cleanup, without trusting client-writable ownership data.
+- No Firebase rules were changed or published. No build or device test has been performed for this commit.
