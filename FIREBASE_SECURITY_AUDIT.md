@@ -151,3 +151,38 @@ This is a path inventory, not yet a complete authorization specification. In par
 - The currently published rules do not grant access to `publicGameListings`, so public discovery will not work with this code until the dedicated listing rules are reviewed, tested, and published.
 - This is a migration step, not a security completion. The broad `games` read/write grant remains live, and the listing currently contains `hostUid` for ownership. We must review whether to move that ownership metadata to a non-public path before finalizing listing rules.
 - Do not publish the earlier proposed listing rules as-is. In particular, checking the listing's `hostUid` against `games/{gameCode}/hostUid` is not a trustworthy ownership check while all authenticated clients can write the entire `games` subtree.
+## Follow-up review: room transactions and sensitive fields
+
+A further source review confirmed that the broad `/games/{gameCode}` transaction pattern is still used by the app:
+
+- `JoinGameActivity.kt`: whole-room transactions for joining and abandoned-room deletion.
+- `GameWaitingActivity.kt`: whole-room transactions for host recovery, kick/ban, unban, and leaving/host transfer.
+- `OnlineGameRoundActivity.kt`: whole-room transactions for host repair, moderation, turn/round progression, gameplay state, and leaving/host transfer.
+- Room listeners in waiting/gameplay screens still consume the room snapshot as a whole.
+
+This is why we must not replace the broad `games` permission with a guessed rule. The app currently performs legitimate multi-field updates at the room parent. A safe migration needs to move those operations to narrower paths or introduce carefully validated parent transactions, then test each operation.
+
+Sensitive fields confirmed in the room object include:
+- `password` (read by the joining client before and during the join transaction),
+- `manualWord`,
+- `secretWord`,
+- `actualCategory`,
+- `wordMasterUid`,
+- player and moderation state.
+
+The active-game screen reads `secretWord` from the room snapshot, while other gameplay logic reads/writes it at the room path. Therefore, simply denying reads to selected child nodes while leaving whole-room listeners in place will break gameplay. The data model and listeners must be changed together.
+
+### Important security boundary
+
+With a client-only Android app and Realtime Database rules, rules can restrict which authenticated users can read/write paths and can validate field transitions. They cannot make client-calculated game logic fully authoritative. In particular, a private-room password check performed by the Android client is not a trusted server-side check. A modified client can bypass UI checks unless the admission flow is redesigned around a trusted server or a rules-enforceable capability. Any server-side option that requires Blaze/Cloud Functions must be separately approved; do not add paid infrastructure by default.
+
+### Public listing migration status correction
+
+The public listing helper currently includes `hostUid` in the listing record, despite an earlier audit note saying no UID was included. The browser does not display it, but any authenticated reader of `publicGameListings` could read it. Before enabling listing reads, move ownership metadata to a separate non-public owner path or otherwise ensure the public record contains no UID. The previous proposed listing rules must remain unpublished because their ownership comparison depends on the still-broadly-writable `games` record.
+
+### Verified latest branch status
+
+- `JoinGameActivity.kt` now listens to `publicGameListings` instead of scanning `games`.
+- This code change is committed but not yet built or tested.
+- Existing published Firebase rules remain unchanged.
+- No Firebase rules should be published until the owner metadata and `/games` authorization migration are complete.
