@@ -247,3 +247,47 @@ There are also room-wide listeners and multi-location disconnect writes. A narro
 The next implementation step should be a coordinated client data-model migration, not a Firebase rules-only change. Before splitting the room into separate paths, each transaction must be rewritten so that its atomicity is preserved. In particular, joining, leaving, host transfer, bans, and turn progression currently depend on multiple fields being read and changed together.
 
 No rules should be published based on this inventory alone. The current broad `/games` grant remains a release blocker until these client operations have been migrated and tested.
+
+
+## Latest branch review: pre-Blaze preparation checkpoint (2026-12-25)
+
+This review inspected the current `PublicGameListings.kt`, `CreateGameActivity.kt`, and `JoinGameActivity.kt` on `family-friendly-review`. It did not change application code or Firebase production configuration.
+
+### Confirmed current behavior
+
+- `JoinGameActivity.kt` now listens to `publicGameListings` for public discovery instead of scanning the `games` root. This is the correct direction for reducing public discovery exposure.
+- `PublicGameListings.kt` stores the public summary separately from `publicGameListingOwners/{gameCode}`; the public summary no longer contains the host UID.
+- Listing publication currently uses two separate client writes: owner metadata first, then the public listing. Removal also uses two separate client writes. These operations are not atomic and can leave an orphaned owner record or stale listing if one write succeeds and the other fails.
+- The ownership record is still written by the Android client. Until a trusted server validates room ownership and listing lifecycle, this metadata must not be treated as a secure authority for destructive actions.
+- `syncWaitingRoom()` derives the listing from a client-readable room snapshot and checks the host UID in client code. That is useful for UI synchronization, but client-side checks are not an authorization boundary.
+- `CreateGameActivity.kt` still creates the full room record at `games/{gameCode}`, including private-room password and manual-word data. This remains incompatible with a final least-privilege data model.
+- `JoinGameActivity.kt` now reads the listing path, but the production rules have not been changed to authorize that path. Therefore this branch is not ready for a production build/test of public discovery against the currently published rules. Do not publish ad-hoc listing rules to work around this.
+
+### Repository setup status
+
+- The repository currently has the Android Gradle project and security audit documents.
+- No Firebase CLI configuration (`firebase.json`), Functions source directory, Node package manifest, Realtime Database rules file, or Emulator Suite test setup was found on this branch at this checkpoint.
+- The existing production rules are not present in the repository. The current full production rules must be obtained and preserved before creating a replacement rules file or emulator test fixture.
+- The Android app uses Firebase Authentication and Realtime Database dependencies. No App Check dependency or Android App Check initialization was found in the reviewed Gradle configuration.
+
+### Safe work order before enabling Blaze
+
+1. Preserve the exact live Realtime Database rules and export/backup the current database before any production change.
+2. Finish the read/write inventory across every Android source file, including all transactions, listeners, multi-location updates, and disconnect handlers.
+3. Define callable backend contracts for room creation, join admission, leave/presence, moderation, and authoritative game actions. Keep public listing publication/removal server-owned so its lifecycle is atomic and ownership is verified.
+4. Decide which room fields are public to all room members, which are private to a single player/word master, and which are admin-only. Move passwords and hidden words out of broadly readable room snapshots.
+5. Add Functions source and local emulator tests without deploying or changing production rules. Use the emulator to test both allowed and denied requests.
+6. Migrate Android call sites in small groups to the new backend/data paths. Keep the existing live rules unchanged during this preparation.
+7. Write a complete replacement rules file only after the data contract is settled; test it in the Emulator Suite against the real app access patterns.
+8. Add App Check after selecting and testing the appropriate Android attestation provider and Firebase enforcement mode. App Check supplements, but does not replace, Authentication, Security Rules, and server-side authorization.
+9. Upgrade to Blaze only when the backend and tests are ready for deployment. Configure billing alerts and the strongest available spend controls before deploying.
+10. Publish rules and deploy functions in a coordinated release, then run the complete two-device regression checklist before public release.
+
+### Explicit release blockers
+
+- Do not publish new database rules yet.
+- Do not enable public reads/writes on `publicGameListings` or `publicGameListingOwners` yet.
+- Do not deploy functions yet.
+- Do not treat a successful Android build alone as proof of security.
+- Do not remove the current broad `games` permission until the whole-room transaction/listener migration is complete and tested; doing so prematurely will break legitimate game flows.
+- Do not claim that App Check alone prevents modified clients or that client-side ownership checks are secure.
