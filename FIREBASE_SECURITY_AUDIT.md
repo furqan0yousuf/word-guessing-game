@@ -291,3 +291,33 @@ This review inspected the current `PublicGameListings.kt`, `CreateGameActivity.k
 - Do not treat a successful Android build alone as proof of security.
 - Do not remove the current broad `games` permission until the whole-room transaction/listener migration is complete and tested; doing so prematurely will break legitimate game flows.
 - Do not claim that App Check alone prevents modified clients or that client-side ownership checks are secure.
+
+## Review of the currently published rules supplied on 2026-12-27
+
+The user supplied the complete Realtime Database rules JSON for review. This section records findings only; it does not authorize or perform a Firebase Console change.
+
+### Confirmed permissions and gaps
+
+- The top-level defaults deny access, but `games` grants both read and write to every authenticated user. Because Realtime Database permissions cascade downward, this grant overrides any attempt to restrict individual game fields or child paths. It remains the primary release blocker.
+- `playerReports` and `playerFeedback` are readable only by the admin UID. A signed-in player may create a new record whose `reporterUid` / `senderUid` matches their own UID; the admin may update or delete records. The report rule currently does not constrain the length of names/reason or validate that the target UID is a member of the referenced game. Feedback message length is capped at 2,000 characters.
+- `playerModeration/{uid}` is readable by the affected player and admin, and writable only by admin. This separation is appropriate in principle, but its record schema currently has no field-level validation.
+- `playerNameHistory` is admin-readable. A player can create, but not edit or delete, an entry for their own UID, with checks against the referenced game's player record, display name, timestamps where present, and room type. Admin can manage entries. These checks depend on the still-broadly-writable `games` data and therefore are not a trusted proof of genuine membership while that broad grant remains.
+- `playerNotifications/{uid}` is readable by its owner and admin. Admin can write notifications; a room host can create a `room_ban` notification when the referenced room says that UID is host and the target appears in `bannedPlayers`. Those host checks are not trustworthy while any authenticated user can modify all of `games`. The owner has a child-level permission to change `read` from false to true; this exact update must be included in emulator tests alongside admin delivery and host room-ban delivery.
+- Notification schema currently permits only the listed fields and types, but it does not bind notification text or type to a server-verified moderation action for host-generated room-ban notices.
+
+### Proposed rules file comparison
+
+At this checkpoint, `firebase-database-rules-proposed.json` still contains the same broad `games` read/write grant and the same overall authorization structure as the supplied live rules. It is not a hardened replacement and must not be published as one.
+
+### Required tests before any production rules change
+
+Use the Firebase Emulator Suite with separate admin, player A, player B, and unauthenticated contexts. Cover at minimum:
+- unauthenticated denial across every root;
+- cross-room and whole-root game reads/writes denied after the future migration;
+- report creation by self, forged reporter UID denied, player read denied, admin review/delete allowed;
+- feedback creation with valid/invalid category, oversized/empty message, forged sender UID, player read denied, admin read/update/delete;
+- moderation read by owner/admin and write denied to non-admin;
+- name-history self-create with matching/mismatching membership, name, timestamp, room type, unknown fields, and duplicate update/delete;
+- notification admin delivery, valid/invalid host room-ban delivery, cross-user read denial, owner read-flag update, and attempts to alter notification content or another player's read flag.
+
+Do not narrow the production `games` grant until the whole-room listeners, transactions, and disconnect handlers have been migrated. Emulator test results must be reviewed against the exact client version before a coordinated release.
