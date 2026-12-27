@@ -1,0 +1,13 @@
+{
+  "name": "fysi-firebase-rules-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:rules": "firebase emulators:exec --only database --config firebase.emulator.json --project demo-fysi-rules \"node --test tests/firebase-rules.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^11.0.0",
+    "firebase-tools": "^14.22.0"
+  }
+}
