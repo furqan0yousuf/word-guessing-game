@@ -321,3 +321,19 @@ Use the Firebase Emulator Suite with separate admin, player A, player B, and una
 - notification admin delivery, valid/invalid host room-ban delivery, cross-user read denial, owner read-flag update, and attempts to alter notification content or another player's read flag.
 
 Do not narrow the production `games` grant until the whole-room listeners, transactions, and disconnect handlers have been migrated. Emulator test results must be reviewed against the exact client version before a coordinated release.
+
+
+## Emulator test foundation added (2026-12-27)
+
+The branch now includes an isolated Realtime Database Emulator test harness:
+
+- `database.rules.emulator.json` is a copy of the complete rules supplied by the user on 2026-12-27.
+- `firebase.emulator.json` configures only the local Realtime Database emulator on port 9000.
+- Root `package.json` adds the test dependencies and `npm run test:rules` command.
+- `tests/firebase-rules.test.mjs` covers unauthenticated denial, the known cross-player game read/write exposure, report submission/read permissions, feedback validation, moderation access, and notification inbox privacy.
+- `.github/workflows/firebase-rules-emulator.yml` runs the rules tests on pushes to this branch when relevant test files change, and supports manual dispatch.
+- `README.md` documents local test instructions and explicitly distinguishes the baseline security-gap test from a security pass.
+
+The cross-player game test is intentionally written to pass only when the currently known weakness is present. It must be changed to expect denial when the replacement rules are introduced. A green baseline test run therefore confirms that the harness can reproduce the current exposure; it does not approve the current rules for public launch.
+
+No Android gameplay code, production Firebase rules, production database data, Firebase billing plan, or live Firebase configuration was changed. The emulator tests have been authored but have not yet been executed in this environment. The next gate is to run the emulator workflow, fix any test harness/rules parsing issues, then use the passing harness as the regression foundation for the data-model and Android migration.
