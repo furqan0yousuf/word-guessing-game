@@ -337,3 +337,20 @@ The branch now includes an isolated Realtime Database Emulator test harness:
 The cross-player game test is intentionally written to pass only when the currently known weakness is present. It must be changed to expect denial when the replacement rules are introduced. A green baseline test run therefore confirms that the harness can reproduce the current exposure; it does not approve the current rules for public launch.
 
 No Android gameplay code, production Firebase rules, production database data, Firebase billing plan, or live Firebase configuration was changed. The emulator tests have been authored but have not yet been executed in this environment. The next gate is to run the emulator workflow, fix any test harness/rules parsing issues, then use the passing harness as the regression foundation for the data-model and Android migration.
+
+## Detailed Android access inventory and backend contract checkpoint (2026-12-27)
+
+A further source pass confirmed:
+- CreateGameActivity.kt: reads candidate room IDs, writes a complete games/{code} record containing room password/manual-word fields, publishes listing/owner metadata, and writes name history.
+- JoinGameActivity.kt: reads the full room to inspect status, host, players and password; checks password in the client; uses a whole-room transaction to join; and has a client-side abandoned-public-room deletion transaction.
+- GameWaitingActivity.kt: registers player removal with onDisconnect; listens to the whole room; uses room-wide transactions for host repair/transfer, room start, moderation, leave and cleanup; submits reports and writes room-ban notifications.
+- OnlineGameRoundActivity.kt: registers disconnect updates; listens to the whole room; uses numerous room-wide transactions for state repair, moderation, letter/word/final guesses, missed turns, scoring, round completion, next-round selection, leave and host transfer.
+- PublicGameListings.kt: client writes public listing and owner metadata separately and removes them separately.
+- AdminDashboardActivity.kt: directly reads/writes admin paths for reports, moderation, notifications and name-history review.
+- NotificationCenterActivity.kt: reads the signed-in player's notifications and marks a notification as read.
+
+Added FIREBASE_BACKEND_CONTRACT.md as a draft design artifact. It proposes trusted backend operations and target data separation; function names and payloads are not implemented APIs.
+
+The emulator suite was expanded with tests for valid self-created name-history entries checked against room membership, forged/non-member name-history attempts, host-only room-ban notification creation, and recipient read-flag updates without message edits. The workflow triggered by this branch update must be checked before treating the expanded suite as stable.
+
+No Android gameplay source or production Firebase configuration was changed. The next implementation phase is to complete a field-level contract for the highest-risk OnlineGameRoundActivity state transitions before changing app code. This design-first approach avoids breaking multiplayer edge cases when replacing whole-room transactions.
