@@ -140,3 +140,114 @@ test("notifications: a player can read their own inbox but not another player's 
   await assertSucceeds(get(ref(playerA, "playerNotifications/player-a")));
   await assertFails(get(ref(playerB, "playerNotifications/player-a")));
 });
+
+
+test("name history: a player can create a matching entry but cannot forge another UID or read the history", async () => {
+  const player = testEnv.authenticatedContext("history-a").database();
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await set(ref(context.database(), "games/654321"), {
+      roomType: "public",
+      isPublic: true,
+      createdAt: 1766800000000,
+      players: {
+        "history-a": {
+          uid: "history-a",
+          name: "player1",
+          joinedAt: 1766800000100
+        }
+      }
+    });
+  });
+
+  const validEntry = {
+    playerUid: "history-a",
+    playerName: "player1",
+    gameCode: "654321",
+    gameCreatedAt: 1766800000000,
+    joinedAt: 1766800000100,
+    roomType: "public"
+  };
+
+  await assertSucceeds(set(ref(player, "playerNameHistory/entry-a"), validEntry));
+  await assertFails(get(ref(player, "playerNameHistory")));
+  await assertFails(set(ref(player, "playerNameHistory/entry-forged"), {
+    ...validEntry,
+    playerUid: "history-b"
+  }));
+
+  const admin = testEnv.authenticatedContext(adminUid).database();
+  await assertSucceeds(get(ref(admin, "playerNameHistory")));
+  await assertSucceeds(set(ref(admin, "playerNameHistory/entry-a"), null));
+});
+
+test("name history: a player cannot create an entry without a matching game membership", async () => {
+  const player = testEnv.authenticatedContext("history-outsider").database();
+  await assertFails(set(ref(player, "playerNameHistory/entry-outsider"), {
+    playerUid: "history-outsider",
+    playerName: "outsider",
+    gameCode: "111111",
+    gameCreatedAt: 1766800000000,
+    joinedAt: 1766800000100,
+    roomType: "public"
+  }));
+});
+
+test("notifications: only a host of the referenced room can create a room-ban notice for a banned UID", async () => {
+  const host = testEnv.authenticatedContext("room-host").database();
+  const ordinaryPlayer = testEnv.authenticatedContext("ordinary-player").database();
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await set(ref(context.database(), "games/222222"), {
+      hostUid: "room-host",
+      bannedPlayers: {
+        "banned-user": { bannedAt: 1766800000000 }
+      }
+    });
+  });
+
+  const notice = {
+    title: "Removed from room",
+    message: "You were banned from this room.",
+    type: "room_ban",
+    createdAt: 1766800000100,
+    read: false,
+    gameCode: "222222"
+  };
+
+  await assertSucceeds(set(
+    ref(host, "playerNotifications/banned-user/room-ban-1"),
+    notice
+  ));
+  await assertFails(set(
+    ref(ordinaryPlayer, "playerNotifications/banned-user/room-ban-2"),
+    notice
+  ));
+  await assertFails(set(
+    ref(host, "playerNotifications/someone-else/room-ban-3"),
+    notice
+  ));
+});
+
+test("notifications: owners may mark an unread notice as read but cannot edit its message", async () => {
+  const owner = testEnv.authenticatedContext("notice-owner").database();
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await set(ref(context.database(), "playerNotifications/notice-owner/n1"), {
+      title: "Warning",
+      message: "Please follow the community guidelines.",
+      type: "warning",
+      createdAt: 1766800000000,
+      read: false
+    });
+  });
+
+  await assertSucceeds(set(
+    ref(owner, "playerNotifications/notice-owner/n1/read"),
+    true
+  ));
+  await assertFails(set(
+    ref(owner, "playerNotifications/notice-owner/n1/message"),
+    "Edited by recipient"
+  ));
+});
