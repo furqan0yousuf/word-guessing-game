@@ -371,3 +371,14 @@ export async function cleanupBackendForTests() {
   const app = getApps().find(existing => existing.name === "fysi-game-backend");
   if (app) await deleteApp(app);
 }
+
+export async function readDatabaseForTests(path) {
+  const snapshot = await getDatabase().ref(path || "/").get();
+  return snapshot.val();
+}
+export async function writeDatabaseForTests(path, value) {
+  await getDatabase().ref(path || "/").set(value);
+}
+export async function clearDatabaseForTests() {
+  await getDatabase().ref("/").set(null);
+}
