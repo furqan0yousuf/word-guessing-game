@@ -1,5 +1,9 @@
 name: Firebase RTDB Rules Emulator Tests
 
+concurrency:
+  group: firebase-rules-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
