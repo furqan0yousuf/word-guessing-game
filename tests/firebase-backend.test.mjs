@@ -7,7 +7,7 @@ import { ref, get, set } from "firebase/database";
 const projectId = "demo-fysi-backend";
 process.env.GCLOUD_PROJECT = projectId;
 process.env.FIREBASE_DATABASE_EMULATOR_HOST ||= "127.0.0.1:9002";
-const { createGameHandler, joinGameHandler } = await import("../functions/index.js");
+const { createGameHandler, joinGameHandler, cleanupBackendForTests } = await import("../functions/index.js");
 const rules = await readFile(new URL("../database.rules.target-draft.json", import.meta.url), "utf8");
 const testEnv = await initializeTestEnvironment({
   projectId,
@@ -36,7 +36,7 @@ const baseCreate = {
 };
 before(async () => { await clearDatabase(); });
 beforeEach(async () => { await clearDatabase(); });
-after(async () => { await testEnv.cleanup(); });
+after(async () => { await cleanupBackendForTests(); await testEnv.cleanup(); });
 function request(uid, data) {
   return { auth: uid ? { uid, token: { firebase: { sign_in_provider: "anonymous" } } } : null, data };
 }
