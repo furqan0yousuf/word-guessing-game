@@ -1,0 +1,53 @@
+name: Firebase RTDB Rules Emulator Tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - family-friendly-review
+    paths:
+      - "database.rules.emulator.json"
+      - "firebase.emulator.json"
+      - "database.rules.target-draft.json"
+      - "firebase.target-emulator.json"
+      - "package.json"
+      - "tests/firebase-rules.test.mjs"
+      - "tests/firebase-target-rules.test.mjs"
+      - "tests/firebase-backend.test.mjs"
+      - "functions/**"
+      - "firebase.backend-emulator.json"
+      - "FIREBASE_BACKEND_CONTRACT.md"
+      - ".github/workflows/firebase-rules-emulator.yml"
+
+jobs:
+  rules-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java for Firebase Emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install test dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run current production-baseline rules tests
+        run: npm run test:rules
+
+      - name: Run target room-visibility rules tests
+        run: npm run test:target-rules
+
+      - name: Install backend function dependencies
+        run: npm install --prefix functions --no-audit --no-fund
+
+      - name: Run create/join backend emulator tests
+        run: npm run test:backend
