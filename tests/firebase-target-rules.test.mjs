@@ -49,7 +49,6 @@ before(async () => {
     });
   });
 });
-});
 
 after(async () => {
   await testEnv?.cleanup();
