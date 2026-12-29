@@ -8,8 +8,12 @@ on:
     paths:
       - "database.rules.emulator.json"
       - "firebase.emulator.json"
+      - "database.rules.target-draft.json"
+      - "firebase.target-emulator.json"
       - "package.json"
       - "tests/firebase-rules.test.mjs"
+      - "tests/firebase-target-rules.test.mjs"
+      - "FIREBASE_BACKEND_CONTRACT.md"
       - ".github/workflows/firebase-rules-emulator.yml"
 
 jobs:
@@ -33,5 +37,8 @@ jobs:
       - name: Install test dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Run Realtime Database rules tests
+      - name: Run current production-baseline rules tests
         run: npm run test:rules
+
+      - name: Run target room-visibility rules tests
+        run: npm run test:target-rules
