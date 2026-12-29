@@ -1,4 +1,4 @@
-import { initializeApp, getApps } from "firebase-admin/app";
+import { initializeApp, getApps, deleteApp } from "firebase-admin/app";
 import { getDatabase as getAdminDatabase } from "firebase-admin/database";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { randomBytes, randomInt, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
@@ -366,3 +366,8 @@ export const joinGame = onCall(
   { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
   joinGameHandler
 );
+
+export async function cleanupBackendForTests() {
+  const app = getApps().find(existing => existing.name === "fysi-game-backend");
+  if (app) await deleteApp(app);
+}
