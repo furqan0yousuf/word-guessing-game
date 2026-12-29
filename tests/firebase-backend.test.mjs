@@ -1,4 +1,4 @@
-import test, { before, beforeEach } from "node:test";
+import test, { before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
@@ -36,6 +36,7 @@ const baseCreate = {
 };
 before(async () => { await clearDatabase(); });
 beforeEach(async () => { await clearDatabase(); });
+after(async () => { await testEnv.cleanup(); });
 function request(uid, data) {
   return { auth: uid ? { uid, token: { firebase: { sign_in_provider: "anonymous" } } } : null, data };
 }
