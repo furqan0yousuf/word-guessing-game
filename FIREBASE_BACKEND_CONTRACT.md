@@ -136,3 +136,15 @@ Before replacing the current Firebase calls, implementation must account for all
 - The current Android client reads `playerModeration/{uid}` before joining. This policy check must move into the trusted operation; do not keep a client-readable moderation record as the authorization gate.
 - Public listing currently displays host name, player count/capacity, category, word-selection label, time limit, and turn limit. Preserve these display fields while keeping the listing non-sensitive.
 - The current client performs abandoned-public-room cleanup and writes `hostDisconnectedAt`. This is not safe to preserve as client authority; handle expiry/cleanup through trusted backend logic or a separately designed, narrowly scoped presence mechanism.
+
+
+## Downstream screen dependencies discovered during first-phase audit
+
+The create/join callable response cannot be designed in isolation because the waiting and round screens continue to consume the room state.
+
+- `GameWaitingActivity.readIntentData()` consumes gameCode, max/active-player limit, room capacity, waiting guesses, word selection, manualWord, category, turn time, total turns, next-word-master setting, player name, password, and isHost.
+- The waiting-room listener refreshes maxPlayers, roomCapacity, and waitingPlayerGuesses from the room. When the room starts, `openOnlineGame()` copies the room's settings and manualWord into the round Activity Intent.
+- `OnlineGameRoundActivity` initializes its UI from those Intent extras, then `readGameState()` refreshes settings and reads secretWord/actualCategory from the room snapshot. The current round-start logic also uses the local manualWord when choosing a manual word.
+- Therefore, simply removing manualWord/password from the create/join response would break current behavior. The migration must replace these dependencies with purpose-specific authorized data: room settings in the member view, private credentials never returned, and manual/active secret words available only to the authenticated word master (or trusted server logic). The round-start/word-master handoff must be migrated before hidden-word access can be narrowed.
+- The `password` Intent extra is currently propagated from JoinGameActivity through GameWaitingActivity into OnlineGameRoundActivity. It must be removed as part of the migration; no later activity should need the plaintext password after the server accepts the join.
+- Both activities currently rely on a whole-room listener. This means the first callable create/join migration alone will not make room contents private. The listener/read-model redesign and the game-action migration are separate required work before tightening production `/games` reads.
