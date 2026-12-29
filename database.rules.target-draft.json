@@ -30,11 +30,25 @@
           ".read": "auth != null && auth.uid == $uid && root.child('gameMemberships').child($gameCode).child(auth.uid).exists()",
           ".write": "auth != null && auth.uid == $uid && root.child('gameMemberships').child($gameCode).child(auth.uid).exists()",
           ".validate": "newData.hasChildren(['connected', 'updatedAt'])",
-          "connected": { ".validate": "newData.isBoolean()" },
-          "updatedAt": { ".validate": "newData.isNumber()" },
-          "$other": { ".validate": false }
+          "connected": {
+            ".validate": "newData.isBoolean()"
+          },
+          "updatedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
+    },
+    "publicGameListings": {
+      ".read": "auth != null",
+      ".write": false
+    },
+    "backendGameRooms": {
+      ".read": false,
+      ".write": false
     }
   }
 }
