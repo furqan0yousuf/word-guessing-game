@@ -306,8 +306,13 @@ export async function joinGameHandler(request, dependencies = {}) {
 
   let abortReason = "not-committed";
   const transaction = await roomRef.transaction(current => {
-    if (!current) { abortReason = "room-missing"; return; }
-    const room = JSON.parse(JSON.stringify(current));
+    // The first transaction callback may receive the local cache value (null)
+    // before the server value is fetched. Use the successful read above as the
+    // initial candidate; RTDB will retry with the latest server value if its
+    // compare-and-set detects that another operation changed the room.
+    const sourceRoom = current ?? initialRoom;
+    if (!sourceRoom) { abortReason = "room-missing"; return; }
+    const room = JSON.parse(JSON.stringify(sourceRoom));
     const status = room.status || "waiting";
     const canJoin = status === "waiting" ||
       (room.roomType === "private" && (status === "playing" || status === "roundFinished"));
