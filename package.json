@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "test:rules": "firebase emulators:exec --only database --config firebase.emulator.json --project demo-fysi-rules \"node --test tests/firebase-rules.test.mjs\"",
-    "test:target-rules": "firebase emulators:exec --only database --config firebase.target-emulator.json --project demo-fysi-target-rules \"node --test tests/firebase-target-rules.test.mjs\""
+    "test:target-rules": "firebase emulators:exec --only database --config firebase.target-emulator.json --project demo-fysi-target-rules \"node --test tests/firebase-target-rules.test.mjs\"",
+    "test:backend": "firebase emulators:exec --only database,functions --config firebase.backend-emulator.json --project demo-fysi-backend \"node --test tests/firebase-backend.test.mjs\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",
