@@ -106,4 +106,9 @@ test("presence: a player can update only their own narrow presence record", asyn
     updatedAt: "not-a-number"
   }));
   await assertFails(set(ref(playerB, "gamePresence/123456/player-a"), null));
+  const outsider = testEnv.authenticatedContext("outsider").database();
+  await assertFails(set(ref(outsider, "gamePresence/123456/outsider"), {
+    connected: true,
+    updatedAt: 1766800000000
+  }));
 });
