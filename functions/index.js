@@ -32,8 +32,10 @@ function getDatabase() {
   const databaseUrl = process.env.FIREBASE_DATABASE_URL ||
     (emulatorHost ? "http://" + emulatorHost + "?ns=" + projectId : null);
   if (!databaseUrl) throw new Error("FIREBASE_DATABASE_URL must be configured before using the backend.");
-  const app = getApps()[0] || initializeApp({ projectId });
-  return getAdminDatabase(app, databaseUrl);
+  const appName = "fysi-game-backend";
+  const app = getApps().find(existing => existing.name === appName) ||
+    initializeApp({ projectId, databaseURL: databaseUrl }, appName);
+  return getAdminDatabase(app);
 }
 
 function fail(code, message) { throw new HttpsError(code, message); }
