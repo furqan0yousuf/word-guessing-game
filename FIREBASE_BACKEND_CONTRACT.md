@@ -148,3 +148,73 @@ The create/join callable response cannot be designed in isolation because the wa
 - Therefore, simply removing manualWord/password from the create/join response would break current behavior. The migration must replace these dependencies with purpose-specific authorized data: room settings in the member view, private credentials never returned, and manual/active secret words available only to the authenticated word master (or trusted server logic). The round-start/word-master handoff must be migrated before hidden-word access can be narrowed.
 - The `password` Intent extra is currently propagated from JoinGameActivity through GameWaitingActivity into OnlineGameRoundActivity. It must be removed as part of the migration; no later activity should need the plaintext password after the server accepts the join.
 - Both activities currently rely on a whole-room listener. This means the first callable create/join migration alone will not make room contents private. The listener/read-model redesign and the game-action migration are separate required work before tightening production `/games` reads.
+
+
+## Proposed authorized room read model (design; not deployed)
+
+The current single `/games/{gameCode}` record mixes public room data, membership, moderation, and answer secrets. A single member-readable snapshot would still disclose too much. The target design separates these concerns. Exact names can be finalized against the remaining game-action migration before implementation.
+
+### 1. Member-visible room state
+
+Proposed path: `/gameRoomViews/{gameCode}`
+
+Read: authenticated UID only when a corresponding membership record exists at `/gameMemberships/{gameCode}/{auth.uid}`. No direct client writes to shared room state.
+
+Contains only data all current room members are meant to see:
+- Game settings: status, category, word-selection mode (not the manual answer), maxPlayers, roomCapacity, waitingPlayerGuesses, secondsPerTurn, totalTurns, nextWordMaster.
+- Safe room metadata: gameCode, hostName (not host UID unless the UI truly requires it), createdAt, roomType/isPublic.
+- Public player roster: UID as the stable key, display name, joinedAt, isActive, host display flag.
+- Public game progress: currentPlayerUid, turnEndsAt, completedTurns, roundNumber, phase, round winner display data, guessed letters, missed turns, eliminated players, scores, and masked-word/progress representation as required by the existing UI.
+- No password, password verifier, manualWord, secretWord, answer key, hidden word-master answer data, account moderation record, or private ban metadata.
+
+A room member may need to know that they were removed. Membership deletion/denial can be surfaced as a permission-denied or explicit membership-status result; do not grant broad access just to preserve the current client-side existence check.
+
+### 2. Membership and presence
+
+Proposed paths:
+- `/gameMemberships/{gameCode}/{uid}`: server-owned membership fields such as name, joinedAt, isHost, isActive, and join order. A player may read their own membership; other players' safe roster fields are mirrored into the member-visible room view.
+- `/gamePresence/{gameCode}/{uid}`: only that UID may set/remove its own presence using a narrow schema and onDisconnect. Presence is a signal, not proof of host authority. Server logic handles expiry and host recovery.
+
+The server validates membership for every callable action. Client-provided `isHost`, `isActive`, or target UID never establishes authority.
+
+### 3. Private answer / word-master state
+
+Proposed path: `/gameSecrets/{gameCode}/{wordMasterUid}`
+
+Read: only the UID matching that path segment, and only while it is the currently authorized word master. Writes: trusted backend only.
+
+Contains the current answer and any word-master-only manual-word information. The server selects/validates random words and initializes the answer; it does not trust a client to publish a secret answer. When the word master changes, the backend moves or rewrites the authorized secret record and revokes the previous word master's access. The public room view exposes only masked letters/progress.
+
+Private room password verifier belongs in a separate server-only record and is never returned to any Android client.
+
+### 4. Moderation and admin-only state
+
+- Account moderation remains at `/playerModeration/{uid}`, readable by that player only and the admin; writes only through admin/trusted backend.
+- Room bans remain server-owned and are not copied into the general room view. The host sees a safe list of banned display names through an authorized host-only response or host-only path.
+- Notifications remain recipient-readable; a recipient may only mark their own notification as read. Warning/ban creation is trusted backend/admin-only.
+- Reports, feedback, and name history keep their existing admin-only read policy; creation should move to trusted operations so reporter UID and game membership are derived/verified server-side.
+
+### 5. Existing UI fields mapped to visibility
+
+| Existing field / UI use | Target visibility |
+|---|---|
+| status, room settings, category, limits | All room members |
+| player names, join order, active state, host badge | All room members |
+| scores, guessed letters, masked progress, turn/timer, round result | All room members |
+| host UID / authoritative host role | Server-only authority; safe host badge in member view |
+| manualWord / secretWord / answer | Current word master only |
+| password / password verifier | Server only |
+| bannedPlayers / account moderation | Server and authorized host/admin views only |
+| playerNameHistory | Admin only; append by trusted backend |
+| publicGameListings | Anyone may read safe summaries; only backend may write |
+
+### 6. Migration compatibility and order
+
+1. Introduce the new view/secret/membership schema in emulator fixtures and rules tests only.
+2. Implement server-side create and join, initially returning the exact safe data needed to start the waiting screen.
+3. Migrate the waiting screen to a member-view listener and separate own-presence listener. Move host repair, leave, moderation, and listing changes to trusted operations.
+4. Migrate round initialization and word-master handoff so only the current word master receives the answer. The server, not a client, chooses and stores the answer.
+5. Migrate every guess, timeout, score, turn, round, and departure transition to trusted operations.
+6. Only after all whole-room reads/writes are gone, replace production rules and deploy the backend/read model in a coordinated, approved release.
+
+Important: the above is a target architecture, not a claim that Realtime Database can safely filter fields within a broad parent read. Security rules authorize entire read locations; they do not redact selected child fields. Therefore the old mixed `/games/{code}` record must not remain broadly readable once the migration is complete.
