@@ -304,16 +304,18 @@ export async function joinGameHandler(request, dependencies = {}) {
     fail("permission-denied", "Incorrect game password.");
   }
 
+  let abortReason = "not-committed";
   const transaction = await roomRef.transaction(current => {
-    if (!current) return;
+    if (!current) { abortReason = "room-missing"; return; }
     const room = JSON.parse(JSON.stringify(current));
     const status = room.status || "waiting";
     const canJoin = status === "waiting" ||
       (room.roomType === "private" && (status === "playing" || status === "roundFinished"));
-    if (!canJoin || (room.bannedPlayers && room.bannedPlayers[uid])) return;
+    if (!canJoin) { abortReason = "status-" + status; return; }
+    if (room.bannedPlayers && room.bannedPlayers[uid]) { abortReason = "room-banned"; return; }
 
     const players = room.players || {};
-    if (room.isPublic && !players[room.hostUid]) return;
+    if (room.isPublic && !players[room.hostUid]) { abortReason = "public-host-missing"; return; }
     const orderedPlayers = Object.entries(players)
       .sort((a, b) => Number(a[1].joinedAt || 0) - Number(b[1].joinedAt || 0));
     const existing = players[uid];
@@ -326,7 +328,7 @@ export async function joinGameHandler(request, dependencies = {}) {
         existing.isActive = index >= 0 && index < room.maxPlayers;
       }
     } else {
-      if (orderedPlayers.length >= room.roomCapacity) return;
+      if (orderedPlayers.length >= room.roomCapacity) { abortReason = "room-capacity"; return; }
       const activeCount = orderedPlayers.reduce((count, entry) => {
         const player = entry[1];
         const active = typeof player.isActive === "boolean" ? player.isActive : count < room.maxPlayers;
@@ -343,6 +345,7 @@ export async function joinGameHandler(request, dependencies = {}) {
 
   if (!transaction.committed) {
     const latest = transaction.snapshot?.val();
+    console.warn("joinGame transaction aborted", { gameCode, uid, abortReason, roomStatus: latest?.status, roomType: latest?.roomType, roomIsPublic: latest?.isPublic, roomCapacity: latest?.roomCapacity, playerCount: Object.keys(latest?.players || {}).length });
     if (latest?.bannedPlayers?.[uid]) fail("permission-denied", "The host has banned you from this room.");
     if (latest?.isPublic && !latest?.players?.[latest?.hostUid]) {
       fail("failed-precondition", "The host is no longer in this public game.");
