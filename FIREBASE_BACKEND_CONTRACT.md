@@ -62,3 +62,77 @@ The final paths and read scopes must follow the complete UI read inventory. Do n
 - Do not store raw private passwords or hidden answers in a room node readable by all members.
 - Do not deploy functions, publish rules, or upgrade billing solely because this draft exists.
 - A green emulator baseline run proves the harness works; it does not prove existing rules are safe.
+
+## Detailed first-phase contracts: create and join
+
+These contracts are the next implementation target. They are still design-only; no callable function with these names exists yet.
+
+### `createGame`
+
+**Caller:** authenticated Firebase user. The server always derives the host UID from the verified callable auth context; it never accepts a UID as authority from the request.
+
+**Request fields (proposed):**
+- `playerName`: 1–7 lowercase letters/numbers, validated again on the server.
+- `roomType`: `public` or `private`.
+- `maxPlayers`: integer 2–4.
+- `roomCapacity`: integer 4–10 and at least `maxPlayers`.
+- `waitingPlayerGuesses`: integer 1–5.
+- `wordSelection`: `Random Word` or `Manual Word`; public rooms are forced to `Random Word`.
+- `manualWord`: optional; accepted only for private manual-word rooms, checked server-side against the supported word policy, and never included in public listing data.
+- `category`: one of the app's supported categories: Random, Animals, Food, Places, Sports, Movies, Things.
+- `secondsPerTurn`: one of 0, 20, 30, 45, 60.
+- `totalTurns`: one of 0, 5, 10, 15, 20, 30.
+- `nextWordMaster`: one of the four values currently offered by the Android screen.
+- `password`: required for private rooms; must not be stored or returned as plaintext. Server stores a salted password verifier using an appropriate password-hashing scheme.
+
+**Server responsibilities:**
+1. Check authenticated caller and account moderation state; a warning remains an acknowledgement flow, while active suspension/permanent ban blocks creation.
+2. Validate every field and reject unsupported values, oversized strings, malformed words, or public manual-word requests.
+3. Generate the six-digit room code on the server and reserve it atomically; a client-side read-then-write code check is not collision-safe.
+4. Create canonical room state and host membership in one trusted operation. Host UID, host flags, timestamps, and initial membership are server-derived.
+5. Create the initial player-name-history entry from trusted values.
+6. For public rooms, create the safe discovery listing from the canonical room state in the same logical operation. The listing contains only fields needed by the current browser: gameCode, hostName, category, wordSelection, secondsPerTurn, totalTurns, currentPlayers, roomCapacity, maxPlayers, createdAt, status, isPublic. Never include password/verifier, manualWord, host UID, moderation data, or hidden round state.
+7. Return only the newly authorized host's initial room view and the game code. Any secret word is returned only if the host is the currently authorized word master; do not put it in a general room snapshot.
+
+**Success result (proposed):** `gameCode`, safe room settings, host membership/status, and any host-only secret data required immediately by the existing waiting-room flow. The Android migration must explicitly map each current Intent extra to this response and avoid relying on client-supplied values after creation.
+
+**Expected errors:** unauthenticated, invalid argument/settings/name/word, missing or weak private password, account suspended/banned, resource exhausted/code allocation failure, and internal/unavailable. UI should restore the Create button and show a clear friendly message; retry must not create duplicate rooms.
+
+### `joinGame`
+
+**Caller:** authenticated Firebase user. The server derives the joining UID from callable auth context.
+
+**Request fields (proposed):**
+- `gameCode`: exactly six digits.
+- `playerName`: 1–7 lowercase letters/numbers, validated server-side.
+- `password`: optional for public rooms; required and verified server-side for private rooms. Never return the stored verifier or compare a plaintext password on the client.
+
+**Server responsibilities:**
+1. Check account-level warning/suspension/ban state. Warnings return a result that preserves the current acknowledgement experience; active suspension/permanent ban blocks joining.
+2. Load the canonical room and check that it exists, is in an allowed state, and has not expired/closed.
+3. Verify private-room password server-side. Public rooms do not require a password.
+4. Check room ban for this UID.
+5. Preserve existing status policy: public rooms can be joined only while waiting; private rooms may be rejoined while waiting, playing, or roundFinished, subject to the existing gameplay rules.
+6. Check public-room host availability where the current client does so. Do not trust a client-supplied host flag.
+7. Atomically handle existing membership/rejoin, room capacity, active-player limit, join order, and new membership. Preserve the current behavior where a player can be an inactive waiting player after the active-player limit is reached, up to total room capacity.
+8. Write player-name history from server-derived UID and authoritative room timestamps/settings as part of the trusted operation.
+9. Update public listing counts/state from canonical room state; remove listings when the room is no longer eligible or becomes full.
+10. Return only the joining player's authorized room view. Do not return the private password/verifier, another player's private moderation data, or hidden answer/word-master data unless this caller is explicitly authorized to see that secret.
+
+**Success result (proposed):** game code, safe room settings, current status, caller membership (including server-derived isHost/isActive/joinedAt), and the caller's permitted room/game view. The Android screen currently routes to GameWaitingActivity when status is waiting and OnlineGameRoundActivity otherwise; preserve that routing. The migration must also preserve the current rejoin behavior and player-name-history semantics.
+
+**Expected errors:** game not found, incorrect password (use a generic private-room denial if avoiding room enumeration is preferred), room closed/already started, room full, banned from room, account suspended/banned, invalid name/code, unauthenticated, and transient/internal failure. The UI should restore the Join button and keep the public join dialog open on recoverable failures.
+
+### First-phase Android compatibility checklist
+
+Before replacing the current Firebase calls, implementation must account for all of the following observed behavior:
+- Create screen defaults: public room, 2 active players, capacity 4, 2 waiting-player whole-word guesses, random word, Random category, 20 seconds, unlimited turns, and Winner becomes Word Master.
+- Private room password is mandatory. Manual word selection is private-room only; the word is uppercased before persistence and checked by the current client for appropriateness and English dictionary membership.
+- The current create flow navigates to GameWaitingActivity with settings, room code, host name, and host status.
+- Join-by-code and public-listing join both share the same membership flow. The public browser reads only `publicGameListings`; retain that separation.
+- Current join transaction rechecks ban, status, public host availability, password, capacity, active-player limit, and duplicate membership atomically. These checks must not be split into a client pre-check followed by an unprotected write.
+- Private-room rejoin is allowed during playing/roundFinished; public-room join is waiting-only.
+- The current join success path writes name history and passes the returned room state to the appropriate activity. Move history creation server-side and return only the view needed by that activity.
+- The current Android client reads `playerModeration/{uid}` before joining. This policy check must move into the trusted operation; do not keep a client-readable moderation record as the authorization gate.
+- Public listing currently displays host name, player count/capacity, category, word-selection label, time limit, and turn limit. Preserve these display fields while keeping the listing non-sensitive.
+- The current client performs abandoned-public-room cleanup and writes `hostDisconnectedAt`. This is not safe to preserve as client authority; handle expiry/cleanup through trusted backend logic or a separately designed, narrowly scoped presence mechanism.
