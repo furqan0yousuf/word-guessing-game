@@ -23,13 +23,6 @@ before(async () => {
       rules
     }
   });
-});
-
-after(async () => {
-  await testEnv?.cleanup();
-});
-
-before(async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.database();
     await set(ref(db, "gameMemberships/123456/player-a"), {
@@ -55,6 +48,11 @@ before(async () => {
       answer: "ORCHARD"
     });
   });
+});
+});
+
+after(async () => {
+  await testEnv?.cleanup();
 });
 
 test("room view: authenticated room members can read the shared safe view", async () => {
