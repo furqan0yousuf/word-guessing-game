@@ -41,14 +41,6 @@
           }
         }
       }
-    },
-    "publicGameListings": {
-      ".read": "auth != null",
-      ".write": false
-    },
-    "backendGameRooms": {
-      ".read": false,
-      ".write": false
     }
   }
 }
