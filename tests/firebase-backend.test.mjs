@@ -1,33 +1,17 @@
 import test, { before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { ref, get, set } from "firebase/database";
+
 
 const projectId = "demo-fysi-backend";
 process.env.GCLOUD_PROJECT = projectId;
 process.env.FIREBASE_DATABASE_EMULATOR_HOST ||= "127.0.0.1:9002";
-const { createGameHandler, joinGameHandler, cleanupBackendForTests } = await import("../functions/index.js");
-const rules = await readFile(new URL("../database.rules.target-draft.json", import.meta.url), "utf8");
-const testEnv = await initializeTestEnvironment({
-  projectId,
-  database: { host: "127.0.0.1", port: 9002, rules }
-});
-
-async function adminRead(path) {
-  return testEnv.withSecurityRulesDisabled(async context => {
-    const snapshot = await get(ref(context.database(), path));
-    return snapshot.val();
-  });
-}
-async function adminWrite(path, value) {
-  return testEnv.withSecurityRulesDisabled(async context => {
-    await set(ref(context.database(), path), value);
-  });
-}
-async function clearDatabase() {
-  await adminWrite("/", null);
-}
+const {
+  createGameHandler, joinGameHandler, cleanupBackendForTests,
+  readDatabaseForTests, writeDatabaseForTests, clearDatabaseForTests
+} = await import("../functions/index.js");
+async function adminRead(path) { return readDatabaseForTests(path); }
+async function adminWrite(path, value) { return writeDatabaseForTests(path, value); }
+async function clearDatabase() { await clearDatabaseForTests(); }
 const baseCreate = {
   playerName: "host1", roomType: "private", maxPlayers: 2, roomCapacity: 4,
   waitingPlayerGuesses: 2, wordSelection: "Random Word", manualWord: "",
@@ -36,7 +20,7 @@ const baseCreate = {
 };
 before(async () => { await clearDatabase(); });
 beforeEach(async () => { await clearDatabase(); });
-after(async () => { await cleanupBackendForTests(); await testEnv.cleanup(); });
+after(async () => { await cleanupBackendForTests(); });
 function request(uid, data) {
   return { auth: uid ? { uid, token: { firebase: { sign_in_provider: "anonymous" } } } : null, data };
 }
@@ -88,6 +72,10 @@ test("private room stores a salted password verifier and keeps its manual word o
 
 test("private join verifies password on the server and adds only the caller's membership", async () => {
   const created = await createGameHandler(request("host-a", baseCreate));
+  const canonicalBeforeJoin = await adminRead("backendGameRooms/" + created.gameCode);
+  assert.equal(canonicalBeforeJoin.status, "waiting");
+  assert.equal(canonicalBeforeJoin.roomCapacity, 4);
+  assert.equal(canonicalBeforeJoin.players["host-a"].isHost, true);
   await assert.rejects(joinGameHandler(request("player-b", {
     gameCode: created.gameCode, playerName: "guest1", password: "wrong"
   })), e => e.code === "permission-denied");
