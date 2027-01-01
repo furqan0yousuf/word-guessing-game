@@ -22,6 +22,18 @@ object GameBackend {
         onFailure: (Exception) -> Unit
     ) = call("startGame", mapOf("gameCode" to gameCode), onSuccess, onFailure)
 
+    fun submitLetterGuess(
+        gameCode: String,
+        letter: Char,
+        onSuccess: (Map<String, Any?>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) = call(
+        "submitLetterGuess",
+        mapOf("gameCode" to gameCode, "letter" to letter.toString()),
+        onSuccess,
+        onFailure
+    )
+
     fun leaveGame(
         gameCode: String,
         onSuccess: (Map<String, Any?>) -> Unit,
