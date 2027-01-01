@@ -15,6 +15,25 @@ import com.google.firebase.functions.HttpsCallableResult
  * Call sites will be migrated in coordinated stages so the app never writes
  * rooms to the protected backend while still expecting to read /games.
  */
+/**
+ * Validated client-side settings sent to the trusted createGame callable.
+ * The server remains authoritative and validates every field again.
+ */
+data class GameCreateRequest(
+    val playerName: String,
+    val roomType: String,
+    val maxPlayers: Int,
+    val roomCapacity: Int,
+    val waitingPlayerGuesses: Int,
+    val wordSelection: String,
+    val manualWord: String,
+    val category: String,
+    val secondsPerTurn: Int,
+    val totalTurns: Int,
+    val nextWordMaster: String,
+    val password: String
+)
+
 object GameBackend {
 
     private val database: FirebaseDatabase by lazy { FirebaseDatabase.getInstance() }
@@ -60,6 +79,29 @@ object GameBackend {
         onSuccess: (Map<String, Any?>) -> Unit,
         onFailure: (Exception) -> Unit
     ) = call("createGame", data, onSuccess, onFailure)
+
+    fun createGame(
+        request: GameCreateRequest,
+        onSuccess: (Map<String, Any?>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) = createGame(
+        mapOf(
+            "playerName" to request.playerName,
+            "roomType" to request.roomType,
+            "maxPlayers" to request.maxPlayers,
+            "roomCapacity" to request.roomCapacity,
+            "waitingPlayerGuesses" to request.waitingPlayerGuesses,
+            "wordSelection" to request.wordSelection,
+            "manualWord" to request.manualWord,
+            "category" to request.category,
+            "secondsPerTurn" to request.secondsPerTurn,
+            "totalTurns" to request.totalTurns,
+            "nextWordMaster" to request.nextWordMaster,
+            "password" to request.password
+        ),
+        onSuccess,
+        onFailure
+    )
 
     fun joinGame(
         gameCode: String,
