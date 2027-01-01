@@ -167,6 +167,54 @@ object GameBackend {
             ?: onFailure(IllegalStateException("The game server returned incomplete room details."))
     }, onFailure)
 
+    /**
+     * Creates a room and returns a session bound to the currently authenticated
+     * Firebase UID. Screens should navigate only after this validation succeeds.
+     */
+    fun createGameSession(
+        request: GameCreateRequest,
+        onSuccess: (GameRoomSession) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+        if (uid.isNullOrBlank()) {
+            onFailure(IllegalStateException("Please sign in before creating a game."))
+            return
+        }
+        createGameResult(request, { result ->
+            val session = GameRoomSession.fromBackendResult(result, uid)
+            if (session == null) {
+                onFailure(IllegalStateException("The game server returned an invalid player session."))
+            } else {
+                onSuccess(session)
+            }
+        }, onFailure)
+    }
+
+    /**
+     * Joins a room and returns a session bound to the currently authenticated
+     * Firebase UID. A warning is retained in the session for acknowledgement UI.
+     */
+    fun joinGameSession(
+        request: GameJoinRequest,
+        onSuccess: (GameRoomSession) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+        if (uid.isNullOrBlank()) {
+            onFailure(IllegalStateException("Please sign in before joining a game."))
+            return
+        }
+        joinGameResult(request, { result ->
+            val session = GameRoomSession.fromBackendResult(result, uid)
+            if (session == null) {
+                onFailure(IllegalStateException("The game server returned an invalid player session."))
+            } else {
+                onSuccess(session)
+            }
+        }, onFailure)
+    }
+
     private fun parseRoomResult(response: Map<String, Any?>): GameBackendRoomResult? {
         val gameCode = response["gameCode"] as? String ?: return null
         if (!gameCode.matches(Regex("\\d{6}"))) return null
