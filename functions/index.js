@@ -387,25 +387,6 @@ function orderedRoomPlayers(room) {
     .sort((a, b) => Number(a[1].joinedAt || 0) - Number(b[1].joinedAt || 0));
 }
 
-function chooseNextTurnPlayer(room, orderedIds, leavingUid) {
-  const activeIds = orderedIds.filter(uid => room.players?.[uid]?.isActive === true);
-  const eligible = activeIds.filter(uid =>
-    uid !== room.wordMasterUid && room.eliminatedPlayers?.[uid] !== true
-  );
-  if (!eligible.length) return activeIds[0] || "";
-  const priorOrder = orderedRoomPlayers({ ...room, players: {
-    ...room.players,
-    [leavingUid]: room.players?.[leavingUid] || { joinedAt: 0 }
-  }}).map(([uid]) => uid);
-  const oldIndex = priorOrder.indexOf(leavingUid);
-  if (oldIndex < 0) return eligible[0];
-  for (let step = 1; step <= priorOrder.length; step++) {
-    const candidate = priorOrder[(oldIndex + step) % priorOrder.length];
-    if (eligible.includes(candidate)) return candidate;
-  }
-  return eligible[0];
-}
-
 async function transactCanonicalRoom(db, gameCode, mutate) {
   const ref = db.ref("backendGameRooms/" + gameCode);
   const initialSnapshot = await ref.get();
