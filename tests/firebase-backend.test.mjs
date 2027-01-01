@@ -527,3 +527,27 @@ test("missed turn can move the game into the final challenge", async () => {
   assert.equal(result.room.finalChallengeIndex, 0);
   assert.equal(result.room.turnEndsAt, 23000);
 });
+
+
+test("the safe room view reveals the answer only after the round finishes", async () => {
+  const created = await createGameHandler(request("host-a", baseCreate));
+  await joinGameHandler(request("player-b", { gameCode: created.gameCode, playerName: "guest1", password: "correct horse" }));
+  await startGameHandler(request("host-a", { gameCode: created.gameCode }), { now: () => 1000 });
+
+  const playingView = await adminRead("gameRoomViews/" + created.gameCode);
+  assert.equal(playingView.revealedWord, "");
+  assert.match(playingView.wordPattern, /^[_ ]+$/);
+
+  const secret = await adminRead("gameSecrets/" + created.gameCode + "/host-a");
+  assert.ok(secret.word);
+  const finished = await submitWholeWordGuessHandler(
+    request("host-a", { gameCode: created.gameCode, guess: secret.word }),
+    { now: () => 5000 }
+  );
+  assert.equal(finished.room.status, "roundFinished");
+
+  const finishedView = await adminRead("gameRoomViews/" + created.gameCode);
+  assert.equal(finishedView.revealedWord, secret.word.toUpperCase());
+  assert.equal("secretWord" in finishedView, false);
+  assert.equal("manualWord" in finishedView, false);
+});

@@ -168,7 +168,7 @@ async function getAccountModeration(db, uid, now) {
 
 function playerCount(room) { return Object.keys(room.players || {}).length; }
 
-function buildSafeRoomView(room) {
+function buildSafeRoomView(room, revealedWord = "") {
   const players = {};
   for (const [uid, player] of Object.entries(room.players || {})) {
     players[uid] = {
@@ -190,6 +190,7 @@ function buildSafeRoomView(room) {
     nextWordMaster: room.nextWordMaster, status: room.status,
     roundWinnerUid: room.roundWinnerUid || "", roundWinnerName: room.roundWinnerName || "",
     wordPattern: room.wordPattern || "",
+    revealedWord: room.status === "roundFinished" ? revealedWord : "",
     pendingNextWordMasterUid: room.pendingNextWordMasterUid || "",
     guessedLetters: room.guessedLetters || {}, scores: room.scores || {},
     missedTurns: room.missedTurns || {}, eliminatedPlayers: room.eliminatedPlayers || {},
@@ -220,7 +221,17 @@ async function writeIfNewer(ref, value) {
 
 async function syncRoomProjections(db, room) {
   const code = room.gameCode;
-  await writeIfNewer(db.ref("gameRoomViews/" + code), buildSafeRoomView(room));
+  let revealedWord = "";
+  if (room.status === "roundFinished") {
+    const secretSnapshot = await db.ref("gameSecrets/" + code).get();
+    const secrets = secretSnapshot.val() || {};
+    const secretEntry = Object.values(secrets).find(secret =>
+      secret && Number(secret.roundNumber) === Number(room.roundNumber) &&
+      String(secret.authorizedWordMasterUid || "") === String(room.wordMasterUid || "")
+    );
+    if (typeof secretEntry?.word === "string") revealedWord = secretEntry.word.trim().toUpperCase();
+  }
+  await writeIfNewer(db.ref("gameRoomViews/" + code), buildSafeRoomView(room, revealedWord));
   const listing = buildPublicListing(room);
   if (listing) await writeIfNewer(db.ref("publicGameListings/" + code), listing);
   else await db.ref("publicGameListings/" + code).remove();
