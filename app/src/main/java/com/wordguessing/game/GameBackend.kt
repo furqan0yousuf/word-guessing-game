@@ -16,6 +16,25 @@ object GameBackend {
         FirebaseFunctions.getInstance("us-central1")
     }
 
+    fun createGame(
+        data: Map<String, Any?>,
+        onSuccess: (Map<String, Any?>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) = call("createGame", data, onSuccess, onFailure)
+
+    fun joinGame(
+        gameCode: String,
+        playerName: String,
+        password: String,
+        onSuccess: (Map<String, Any?>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) = call(
+        "joinGame",
+        mapOf("gameCode" to gameCode, "playerName" to playerName, "password" to password),
+        onSuccess,
+        onFailure
+    )
+
     fun startGame(
         gameCode: String,
         onSuccess: (Map<String, Any?>) -> Unit,
