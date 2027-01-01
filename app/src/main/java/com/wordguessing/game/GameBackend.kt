@@ -16,6 +16,31 @@ object GameBackend {
         FirebaseFunctions.getInstance("us-central1")
     }
 
+    fun startGame(
+        gameCode: String,
+        onSuccess: (Map<String, Any?>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) = call("startGame", mapOf("gameCode" to gameCode), onSuccess, onFailure)
+
+    fun leaveGame(
+        gameCode: String,
+        onSuccess: (Map<String, Any?>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) = call("leaveGame", mapOf("gameCode" to gameCode), onSuccess, onFailure)
+
+    fun moderateRoomPlayer(
+        gameCode: String,
+        targetUid: String,
+        action: String,
+        onSuccess: (Map<String, Any?>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) = call(
+        "moderateRoomPlayer",
+        mapOf("gameCode" to gameCode, "targetUid" to targetUid, "action" to action),
+        onSuccess,
+        onFailure
+    )
+
     fun call(
         functionName: String,
         data: Map<String, Any?>,
