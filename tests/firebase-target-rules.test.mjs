@@ -91,7 +91,7 @@ test("clients cannot alter shared room state, membership, or secret answers", as
   const member = testEnv.authenticatedContext("player-a").database();
   await assertFails(set(ref(member, "gameRoomViews/123456/status"), "finished"));
   await assertFails(set(ref(member, "gameMemberships/123456/player-a/isHost"), false));
-  await assertFails(set(ref(member, "gameSecrets/123456/1/answer"), "CHANGED"));
+  await assertFails(set(ref(member, "gameSecrets/123456/1/word"), "CHANGED"));
 });
 
 test("presence: a player can update only their own narrow presence record", async () => {
