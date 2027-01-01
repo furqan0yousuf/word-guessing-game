@@ -191,8 +191,14 @@ test("only the current host can kick, ban, and unban room players", async () => 
   assert.equal(banned.action, "ban");
   assert.equal(banned.targetName, "guest1");
   const room = await adminRead("backendGameRooms/" + created.gameCode);
+  const roomView = await adminRead("gameRoomViews/" + created.gameCode);
   assert.equal(room.players["player-b"], undefined);
   assert.equal(room.bannedPlayers["player-b"].name, "guest1");
+  assert.equal(roomView.bannedPlayers["player-b"].name, "guest1");
+  assert.equal(roomView.bannedPlayers["player-b"].bannedAt, room.bannedPlayers["player-b"].bannedAt);
+  assert.equal("passwordVerifier" in roomView, false);
+  assert.equal("manualWord" in roomView, false);
+  assert.equal("secretWord" in roomView, false);
   assert.equal(room.currentPlayerUid, "host-a");
   assert.equal(room.wordMasterUid, "");
   assert.equal(room.phase, "normal");
