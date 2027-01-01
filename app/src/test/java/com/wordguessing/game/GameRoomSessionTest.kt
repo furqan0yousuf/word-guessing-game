@@ -34,6 +34,27 @@ class GameRoomSessionTest {
     }
 
     @Test
+    fun ignoresUnexpectedSecretFieldsInInitialRoomResponse() {
+        val safeResult = validResult()
+        val responseWithUnexpectedFields = safeResult.copy(
+            room = safeResult.room + mapOf(
+                "secretWord" to "HIDDEN",
+                "manualWord" to "HIDDEN",
+                "password" to "should-not-be-retained"
+            )
+        )
+
+        val session = GameRoomSession.fromBackendResult(
+            responseWithUnexpectedFields,
+            "authenticated-user"
+        )
+
+        assertNotNull(session)
+        assertEquals("123456", session?.initialRoomView?.gameCode)
+        assertEquals("player1", session?.initialRoomView?.players?.get("authenticated-user")?.name)
+    }
+
+    @Test
     fun rejectsBlankAuthenticatedUid() {
         assertNull(GameRoomSession.fromBackendResult(validResult(), ""))
     }
