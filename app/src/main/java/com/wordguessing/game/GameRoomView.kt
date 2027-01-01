@@ -65,93 +65,121 @@ data class GameRoomView(
     companion object {
         fun fromSnapshot(snapshot: DataSnapshot): GameRoomView? {
             if (!snapshot.exists()) return null
-            val gameCode = snapshot.child("gameCode").getValue(String::class.java)
-                ?: snapshot.key ?: return null
+            val values = snapshot.value as? Map<*, *> ?: return null
+            val normalized = values.entries.associate { it.key.toString() to it.value }
+            val code = normalized["gameCode"] as? String ?: snapshot.key ?: return null
+            return fromMap(normalized, code)
+        }
+
+        /**
+         * Parses the safe room map returned by createGame/joinGame. Only known
+         * projection fields are read; secret answers, passwords and other
+         * unrecognized fields are deliberately ignored.
+         */
+        fun fromMap(values: Map<String, Any?>, fallbackGameCode: String? = null): GameRoomView? {
+            val gameCode = (values["gameCode"] as? String) ?: fallbackGameCode ?: return null
+            if (!gameCode.matches(Regex("\\d{6}"))) return null
+
+            val roomType = values.string("roomType", "private")
+            if (roomType != "public" && roomType != "private") return null
 
             val players = linkedMapOf<String, GameRoomPlayer>()
-            snapshot.child("players").children.forEach { child ->
-                val uid = child.key ?: return@forEach
+            values.mapValue("players").forEach { (uid, raw) ->
+                val player = raw as? Map<*, *> ?: return@forEach
                 players[uid] = GameRoomPlayer(
                     uid = uid,
-                    name = child.child("name").getValue(String::class.java) ?: "Player",
-                    isHost = child.child("isHost").getValue(Boolean::class.java) ?: false,
-                    isActive = child.child("isActive").getValue(Boolean::class.java) ?: false,
-                    joinedAt = child.child("joinedAt").getValue(Long::class.java) ?: 0L
+                    name = player["name"] as? String ?: "Player",
+                    isHost = player["isHost"] as? Boolean ?: false,
+                    isActive = player["isActive"] as? Boolean ?: false,
+                    joinedAt = player["joinedAt"].asLongOrDefault(0L)
                 )
             }
 
-            val guessedLetters = snapshot.child("guessedLetters").children
-                .mapNotNull { child ->
-                    if (child.getValue(Boolean::class.java) == true) child.key else null
-                }.toSet()
-            val eliminatedPlayers = snapshot.child("eliminatedPlayers").children
-                .mapNotNull { child ->
-                    if (child.getValue(Boolean::class.java) == true) child.key else null
-                }.toSet()
-            val scores = snapshot.child("scores").children.mapNotNull { child ->
-                val uid = child.key ?: return@mapNotNull null
-                val score = child.getValue(Int::class.java) ?: return@mapNotNull null
-                uid to score
-            }.toMap()
-            val missedTurns = snapshot.child("missedTurns").children.mapNotNull { child ->
-                val uid = child.key ?: return@mapNotNull null
-                val count = child.getValue(Int::class.java) ?: return@mapNotNull null
-                uid to count
-            }.toMap()
-
             val bannedPlayers = linkedMapOf<String, GameRoomBannedPlayer>()
-            snapshot.child("bannedPlayers").children.forEach { child ->
-                val uid = child.key ?: return@forEach
+            values.mapValue("bannedPlayers").forEach { (uid, raw) ->
+                val player = raw as? Map<*, *> ?: return@forEach
                 bannedPlayers[uid] = GameRoomBannedPlayer(
                     uid = uid,
-                    name = child.child("name").getValue(String::class.java) ?: "Former player",
-                    bannedAt = child.child("bannedAt").getValue(Long::class.java) ?: 0L
+                    name = player["name"] as? String ?: "Former player",
+                    bannedAt = player["bannedAt"].asLongOrDefault(0L)
                 )
             }
 
             return GameRoomView(
                 gameCode = gameCode,
-                hostUid = snapshot.child("hostUid").getValue(String::class.java) ?: "",
-                hostName = snapshot.child("hostName").getValue(String::class.java) ?: "",
-                roomType = snapshot.child("roomType").getValue(String::class.java) ?: "private",
-                isPublic = snapshot.child("isPublic").getValue(Boolean::class.java) ?: false,
-                maxPlayers = snapshot.child("maxPlayers").getValue(Int::class.java) ?: 2,
-                roomCapacity = snapshot.child("roomCapacity").getValue(Int::class.java) ?: 4,
-                currentPlayers = snapshot.child("currentPlayers").getValue(Int::class.java) ?: players.size,
-                waitingPlayerGuesses = snapshot.child("waitingPlayerGuesses").getValue(Int::class.java) ?: 2,
-                wordSelection = snapshot.child("wordSelection").getValue(String::class.java) ?: "Random Word",
-                category = snapshot.child("category").getValue(String::class.java) ?: "Random",
-                actualCategory = snapshot.child("actualCategory").getValue(String::class.java)
-                    ?: snapshot.child("category").getValue(String::class.java) ?: "Random",
-                secondsPerTurn = snapshot.child("secondsPerTurn").getValue(Int::class.java) ?: 20,
-                totalTurns = snapshot.child("totalTurns").getValue(Int::class.java) ?: 0,
-                nextWordMaster = snapshot.child("nextWordMaster").getValue(String::class.java)
-                    ?: "Winner becomes Word Master",
-                status = snapshot.child("status").getValue(String::class.java) ?: "waiting",
-                roundNumber = snapshot.child("roundNumber").getValue(Int::class.java) ?: 0,
-                phase = snapshot.child("phase").getValue(String::class.java) ?: "normal",
-                currentPlayerUid = snapshot.child("currentPlayerUid").getValue(String::class.java) ?: "",
-                wordMasterUid = snapshot.child("wordMasterUid").getValue(String::class.java) ?: "",
-                turnEndsAt = snapshot.child("turnEndsAt").getValue(Long::class.java) ?: 0L,
-                completedTurns = snapshot.child("completedTurns").getValue(Int::class.java) ?: 0,
-                roundWinnerUid = snapshot.child("roundWinnerUid").getValue(String::class.java) ?: "",
-                roundWinnerName = snapshot.child("roundWinnerName").getValue(String::class.java) ?: "",
-                wordPattern = snapshot.child("wordPattern").getValue(String::class.java) ?: "",
-                revealedWord = snapshot.child("revealedWord").getValue(String::class.java) ?: "",
-                pendingNextWordMasterUid = snapshot.child("pendingNextWordMasterUid")
-                    .getValue(String::class.java) ?: "",
-                guessedLetters = guessedLetters,
-                scores = scores,
-                missedTurns = missedTurns,
-                eliminatedPlayers = eliminatedPlayers,
-                finalChallengePlayers = snapshot.child("finalChallengePlayers").children
-                    .mapNotNull { it.getValue(String::class.java) },
-                finalChallengeIndex = snapshot.child("finalChallengeIndex").getValue(Int::class.java) ?: 0,
-                createdAt = snapshot.child("createdAt").getValue(Long::class.java) ?: 0L,
-                revision = snapshot.child("revision").getValue(Long::class.java) ?: 0L,
+                hostUid = values.string("hostUid"),
+                hostName = values.string("hostName"),
+                roomType = roomType,
+                isPublic = values["isPublic"] as? Boolean ?: (roomType == "public"),
+                maxPlayers = values.int("maxPlayers", 2),
+                roomCapacity = values.int("roomCapacity", 4),
+                currentPlayers = values.int("currentPlayers", players.size),
+                waitingPlayerGuesses = values.int("waitingPlayerGuesses", 2),
+                wordSelection = values.string("wordSelection", "Random Word"),
+                category = values.string("category", "Random"),
+                actualCategory = values.string("actualCategory", values.string("category", "Random")),
+                secondsPerTurn = values.int("secondsPerTurn", 20),
+                totalTurns = values.int("totalTurns", 0),
+                nextWordMaster = values.string("nextWordMaster", "Winner becomes Word Master"),
+                status = values.string("status", "waiting"),
+                roundNumber = values.int("roundNumber", 0),
+                phase = values.string("phase", "normal"),
+                currentPlayerUid = values.string("currentPlayerUid"),
+                wordMasterUid = values.string("wordMasterUid"),
+                turnEndsAt = values.long("turnEndsAt", 0L),
+                completedTurns = values.int("completedTurns", 0),
+                roundWinnerUid = values.string("roundWinnerUid"),
+                roundWinnerName = values.string("roundWinnerName"),
+                wordPattern = values.string("wordPattern"),
+                revealedWord = values.string("revealedWord"),
+                pendingNextWordMasterUid = values.string("pendingNextWordMasterUid"),
+                guessedLetters = values.booleanKeys("guessedLetters"),
+                scores = values.intMap("scores"),
+                missedTurns = values.intMap("missedTurns"),
+                eliminatedPlayers = values.booleanKeys("eliminatedPlayers"),
+                finalChallengePlayers = values.list("finalChallengePlayers"),
+                finalChallengeIndex = values.int("finalChallengeIndex", 0),
+                createdAt = values.long("createdAt", 0L),
+                revision = values.long("revision", 0L),
                 players = players,
                 bannedPlayers = bannedPlayers
             )
+        }
+
+        private fun Map<String, Any?>.string(key: String, default: String = ""): String =
+            this[key] as? String ?: default
+
+        private fun Map<String, Any?>.int(key: String, default: Int): Int =
+            (this[key] as? Number)?.toInt() ?: default
+
+        private fun Map<String, Any?>.long(key: String, default: Long): Long =
+            this[key].asLongOrDefault(default)
+
+        private fun Map<String, Any?>.mapValue(key: String): Map<String, Any?> {
+            val raw = this[key] as? Map<*, *> ?: return emptyMap()
+            return raw.entries.mapNotNull { entry ->
+                val name = entry.key as? String ?: return@mapNotNull null
+                name to entry.value
+            }.toMap()
+        }
+
+        private fun Map<String, Any?>.booleanKeys(key: String): Set<String> =
+            mapValue(key).filterValues { it == true }.keys
+
+        private fun Map<String, Any?>.intMap(key: String): Map<String, Int> =
+            mapValue(key).mapNotNull { (name, value) ->
+                (value as? Number)?.let { name to it.toInt() }
+            }.toMap()
+
+        private fun Map<String, Any?>.list(key: String): List<String> =
+            (this[key] as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
+
+        private fun Any?.asLongOrDefault(default: Long): Long = when (this) {
+            is Long -> this
+            is Int -> toLong()
+            is Double -> if (isFinite() && this % 1.0 == 0.0) toLong() else default
+            is Float -> if (isFinite() && this % 1.0f == 0.0f) toLong() else default
+            else -> default
         }
     }
 }
