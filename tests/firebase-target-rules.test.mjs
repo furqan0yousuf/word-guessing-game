@@ -119,6 +119,16 @@ test("presence: a player can update only their own narrow presence record", asyn
 });
 
 
+test("a designated UID without a room membership cannot read the secret", async () => {
+  const outsider = testEnv.authenticatedContext("outsider").database();
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.database();
+    await set(ref(db, "gameRoomViews/123456/wordMasterUid"), "outsider");
+    await set(ref(db, "gameSecrets/123456/1/authorizedWordMasterUid"), "outsider");
+  });
+  await assertFails(get(ref(outsider, "gameSecrets/123456/1")));
+});
+
 test("secret access is revoked when the room advances to another round", async () => {
   const master = testEnv.authenticatedContext("player-a").database();
   await testEnv.withSecurityRulesDisabled(async context => {
