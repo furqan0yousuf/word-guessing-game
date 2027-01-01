@@ -44,8 +44,12 @@ before(async () => {
       },
       maskedWord: "_ R _ _ _ _ _"
     });
-    await set(ref(db, "gameSecrets/123456/player-a"), {
-      answer: "ORCHARD"
+    // Secret keys may be the Word Master UID (initial round) or round number
+    // (subsequent rounds). Authorization is stored in the secret payload.
+    await set(ref(db, "gameSecrets/123456/1"), {
+      word: "ORCHARD",
+      roundNumber: 1,
+      authorizedWordMasterUid: "player-a"
     });
   });
 });
@@ -78,16 +82,16 @@ test("word secret: only the currently designated word master can read the answer
   const master = testEnv.authenticatedContext("player-a").database();
   const otherMember = testEnv.authenticatedContext("player-b").database();
   const outsider = testEnv.authenticatedContext("outsider").database();
-  await assertSucceeds(get(ref(master, "gameSecrets/123456/player-a")));
-  await assertFails(get(ref(otherMember, "gameSecrets/123456/player-a")));
-  await assertFails(get(ref(outsider, "gameSecrets/123456/player-a")));
+  await assertSucceeds(get(ref(master, "gameSecrets/123456/1")));
+  await assertFails(get(ref(otherMember, "gameSecrets/123456/1")));
+  await assertFails(get(ref(outsider, "gameSecrets/123456/1")));
 });
 
 test("clients cannot alter shared room state, membership, or secret answers", async () => {
   const member = testEnv.authenticatedContext("player-a").database();
   await assertFails(set(ref(member, "gameRoomViews/123456/status"), "finished"));
   await assertFails(set(ref(member, "gameMemberships/123456/player-a/isHost"), false));
-  await assertFails(set(ref(member, "gameSecrets/123456/player-a/answer"), "CHANGED"));
+  await assertFails(set(ref(member, "gameSecrets/123456/1/answer"), "CHANGED"));
 });
 
 test("presence: a player can update only their own narrow presence record", async () => {
@@ -119,7 +123,7 @@ test("secret access is revoked when the room view changes its word master", asyn
   await testEnv.withSecurityRulesDisabled(async context => {
     await set(ref(context.database(), "gameRoomViews/123456/wordMasterUid"), "player-b");
   });
-  await assertFails(get(ref(master, "gameSecrets/123456/player-a")));
+  await assertFails(get(ref(master, "gameSecrets/123456/1")));
 });
 
 test("public listings are readable only by signed-in users and are server-write-only", async () => {
