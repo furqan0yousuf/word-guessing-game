@@ -41,14 +41,18 @@ data class GameRoomSession(
             if (roomType != "public" && roomType != "private") return null
 
             if (result.room["gameCode"] != result.gameCode) return null
-            if (result.room["hostUid"] !is String) return null
+            if (result.room["roomType"] != roomType) return null
+            val isPublic = result.room["isPublic"] as? Boolean ?: return null
+            if (isPublic != (roomType == "public")) return null
+
+            val hostUid = result.room["hostUid"] as? String ?: return null
+            if (hostUid.isBlank()) return null
             val players = result.room["players"] as? Map<*, *> ?: return null
             val player = players[currentUid] as? Map<*, *> ?: return null
             if (player["name"] != name) return null
             if ((player["isHost"] as? Boolean) != isHost) return null
             if ((player["isActive"] as? Boolean) != isActive) return null
-
-            val hostUid = result.room["hostUid"] as? String ?: return null
+            if (player["joinedAt"].asLongOrNull() != joinedAt) return null
             if (isHost != (hostUid == currentUid)) return null
 
             return GameRoomSession(
