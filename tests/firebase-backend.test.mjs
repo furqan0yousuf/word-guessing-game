@@ -323,9 +323,10 @@ test("letter guess rejects invalid letters, non-members, and expired turns", asy
 
 test("whole-word guesses are checked against the protected answer on the server", async () => {
   const created = await createGameHandler(request("host-a", {
-    ...baseCreate, wordSelection: "Manual Word", manualWord: "ORCHARD"
+    ...baseCreate, maxPlayers: 3, wordSelection: "Manual Word", manualWord: "ORCHARD"
   }));
   await joinGameHandler(request("player-b", { gameCode: created.gameCode, playerName: "guest1", password: "correct horse" }));
+  await joinGameHandler(request("player-c", { gameCode: created.gameCode, playerName: "guest2", password: "correct horse" }));
   await startGameHandler(request("host-a", { gameCode: created.gameCode }), { now: () => 1000 });
 
   const wrong = await submitWholeWordGuessHandler(
@@ -333,11 +334,11 @@ test("whole-word guesses are checked against the protected answer on the server"
     { now: () => 2000 }
   );
   assert.equal(wrong.outcome, "incorrect");
-  assert.equal(wrong.room.currentPlayerUid, "player-b");
+  assert.equal(wrong.room.currentPlayerUid, "player-c");
   assert.equal("word" in wrong.room, false);
 
   const correct = await submitWholeWordGuessHandler(
-    request("player-b", { gameCode: created.gameCode, guess: "orchard" }),
+    request("player-c", { gameCode: created.gameCode, guess: "orchard" }),
     { now: () => 3000 }
   );
   assert.equal(correct.outcome, "correct");
@@ -371,7 +372,8 @@ test("final challenge whole-word guesses advance securely and finish without a w
     { now: () => 6000 }
   );
   assert.equal(finished.room.status, "roundFinished");
-  assert.equal(finished.room.roundWinnerUid, "");
+  const finishedCanonical = await adminRead("backendGameRooms/" + created.gameCode);
+  assert.equal(finishedCanonical.roundWinnerUid, "");
 });
 
 
@@ -426,6 +428,7 @@ test("missed turn can move the game into the final challenge", async () => {
   }));
   await joinGameHandler(request("player-b", { gameCode: created.gameCode, playerName: "guest1", password: "correct horse" }));
   await startGameHandler(request("host-a", { gameCode: created.gameCode }), { now: () => 1000 });
+  await adminWrite("backendGameRooms/" + created.gameCode + "/totalTurns", 1);
   await adminWrite("backendGameRooms/" + created.gameCode + "/turnEndsAt", 2000);
 
   const result = await missedTurnHandler(

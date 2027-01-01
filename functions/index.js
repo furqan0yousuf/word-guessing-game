@@ -964,7 +964,7 @@ export async function missedTurnHandler(request, dependencies = {}) {
   const db = dependencies.database || getDatabase();
   const now = dependencies.now || Date.now;
   const gameCode = request.data?.gameCode;
-  if (typeof gameCode !== "string" || !/^\\d{6}$/.test(gameCode)) {
+  if (typeof gameCode !== "string" || !/^\d{6}$/.test(gameCode)) {
     fail("invalid-argument", "Game code must contain exactly 6 digits.");
   }
 
@@ -983,7 +983,7 @@ export async function missedTurnHandler(request, dependencies = {}) {
     const secondsPerTurn = Number(draft.secondsPerTurn || 0);
     const deadline = Number(draft.turnEndsAt || 0);
     if (secondsPerTurn <= 0 || deadline <= 0 || deadline > timestamp) {
-      reject("deadline-not-expired"); return false;
+      reject("deadline"); return false;
     }
 
     draft.missedTurns ||= {};
