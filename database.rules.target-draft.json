@@ -18,8 +18,8 @@
     },
     "gameSecrets": {
       "$gameCode": {
-        "$wordMasterUid": {
-          ".read": "auth != null && auth.uid == $wordMasterUid && root.child('gameRoomViews').child($gameCode).child('wordMasterUid').val() == auth.uid",
+        "$secretId": {
+          ".read": "auth != null && data.child('authorizedWordMasterUid').val() == auth.uid && root.child('gameRoomViews').child($gameCode).child('wordMasterUid').val() == auth.uid && root.child('gameMemberships').child($gameCode).child(auth.uid).exists()",
           ".write": false
         }
       }
