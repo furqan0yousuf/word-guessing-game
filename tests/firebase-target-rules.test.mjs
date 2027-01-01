@@ -112,3 +112,27 @@ test("presence: a player can update only their own narrow presence record", asyn
     updatedAt: 1766800000000
   }));
 });
+
+
+test("secret access is revoked when the room view changes its word master", async () => {
+  const master = testEnv.authenticatedContext("player-a").database();
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await set(ref(context.database(), "gameRoomViews/123456/wordMasterUid"), "player-b");
+  });
+  await assertFails(get(ref(master, "gameSecrets/123456/player-a")));
+});
+
+test("public listings are readable only by signed-in users and are server-write-only", async () => {
+  const member = testEnv.authenticatedContext("player-a").database();
+  const outsider = testEnv.authenticatedContext("outsider").database();
+  const anonymous = testEnv.unauthenticatedContext().database();
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await set(ref(context.database(), "publicGameListings/654321"), {
+      gameCode: "654321", hostName: "playera", currentPlayers: 1
+    });
+  });
+  await assertSucceeds(get(ref(member, "publicGameListings/654321")));
+  await assertSucceeds(get(ref(outsider, "publicGameListings/654321")));
+  await assertFails(get(ref(anonymous, "publicGameListings/654321")));
+  await assertFails(set(ref(member, "publicGameListings/654321/hostName"), "changed"));
+});
