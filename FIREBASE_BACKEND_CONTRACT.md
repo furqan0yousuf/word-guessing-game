@@ -1,6 +1,8 @@
 # FySi Firebase Backend Migration Contract (Draft)
 
-Status: design checkpoint only. Nothing in this document is deployed. Function names and payloads are proposals to guide the Android migration; they are not implemented APIs.
+Status: design and migration checkpoint. Nothing in this document is deployed to Firebase production.
+
+Implemented in the isolated backend branch and covered by emulator tests (pending the current CI run): `createGame`, `joinGame`, `leaveGame`, and `moderateRoomPlayer`. These callable functions are not yet integrated into the Android app. The remaining operations below are still proposals until implemented and tested.
 
 ## Goals
 - Prevent an authenticated player from reading or changing another room or another player's private state.
