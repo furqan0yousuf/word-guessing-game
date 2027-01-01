@@ -427,6 +427,7 @@ async function transactCanonicalRoom(db, gameCode, mutate) {
     if (abortReason === "deadline") fail("deadline-exceeded", "Your turn has expired.");
     if (abortReason === "already-guessed") fail("already-exists", "That letter was already guessed.");
     if (abortReason === "round-changed") fail("aborted", "The round changed. Please try again.");
+    if (abortReason === "invalid-guess") fail("invalid-argument", "Enter a whole-word guess.");
     if (abortReason === "invalid-action") fail("invalid-argument", "Unsupported moderation action.");
     fail("failed-precondition", "This room cannot be updated right now.");
   }
@@ -820,6 +821,143 @@ export async function submitLetterGuessHandler(request, dependencies = {}) {
   return { gameCode, outcome, points, room: buildSafeRoomView(room) };
 }
 
+
+export async function submitWholeWordGuessHandler(request, dependencies = {}) {
+  const uid = requireAuth(request);
+  const db = dependencies.database || getDatabase();
+  const now = dependencies.now || Date.now;
+  const data = request.data || {};
+  const gameCode = data.gameCode;
+  const guess = typeof data.guess === "string" ? data.guess.trim().toUpperCase() : "";
+  if (typeof gameCode !== "string" || !/^\d{6}$/.test(gameCode)) {
+    fail("invalid-argument", "Game code must contain exactly 6 digits.");
+  }
+  if (guess.length > 64 || (guess && !/^[A-Z ]+$/.test(guess))) {
+    fail("invalid-argument", "Enter a valid whole-word guess.");
+  }
+
+  const before = await db.ref("backendGameRooms/" + gameCode).get();
+  if (!before.exists()) fail("not-found", "Game not found.");
+  const initialRoom = before.val();
+  const secretSnapshot = await db.ref("gameSecrets/" + gameCode).get();
+  const secrets = secretSnapshot.val() || {};
+  const secretEntry = Object.values(secrets).find(secret =>
+    secret && Number(secret.roundNumber) === Number(initialRoom.roundNumber) &&
+    String(secret.authorizedWordMasterUid || "") === String(initialRoom.wordMasterUid || "")
+  );
+  const answer = typeof secretEntry?.word === "string" ? secretEntry.word.trim().toUpperCase() : "";
+  if (!answer) fail("failed-precondition", "The protected answer for this round is unavailable.");
+
+  const timestamp = now();
+  let outcome = "";
+  const room = await transactCanonicalRoom(db, gameCode, (draft, reject) => {
+    if (!draft.players?.[uid] || draft.players[uid].isActive !== true) {
+      reject("not-member"); return false;
+    }
+    if (draft.status !== "playing") {
+      reject("not-playing"); return false;
+    }
+    if (draft.currentPlayerUid !== uid) {
+      reject("not-turn"); return false;
+    }
+    if (Number(draft.roundNumber || 0) !== Number(secretEntry.roundNumber)) {
+      reject("round-changed"); return false;
+    }
+    const deadline = Number(draft.turnEndsAt || 0);
+    if (deadline > 0 && deadline <= timestamp) {
+      reject("deadline"); return false;
+    }
+
+    if (draft.phase === "normal") {
+      if (!guess) { reject("invalid-guess"); return false; }
+      if (guess === answer) {
+        draft.status = "roundFinished";
+        draft.roundWinnerUid = uid;
+        draft.roundWinnerName = draft.players[uid].name || "Player";
+        draft.turnEndsAt = 0;
+        outcome = "correct";
+        return true;
+      }
+      const active = orderedRoomPlayers(draft)
+        .filter(([, player]) => player.isActive === true)
+        .map(([playerUid]) => playerUid);
+      const eliminated = draft.eliminatedPlayers || {};
+      const masterUid = String(draft.wordMasterUid || "");
+      const currentIndex = active.indexOf(uid);
+      let nextUid = "";
+      for (let step = 1; step <= active.length; step++) {
+        const candidate = active[(Math.max(currentIndex, 0) + step) % active.length];
+        if (eliminated[candidate] !== true && candidate !== masterUid) {
+          nextUid = candidate; break;
+        }
+      }
+      if (!nextUid) {
+        draft.status = "roundFinished";
+        draft.turnEndsAt = 0;
+      } else {
+        draft.currentPlayerUid = nextUid;
+        draft.completedTurns = Number(draft.completedTurns || 0) + 1;
+        const totalTurns = Number(draft.totalTurns || 0);
+        if (totalTurns > 0 && draft.completedTurns >= totalTurns) {
+          const finalPlayers = active.filter(playerUid =>
+            eliminated[playerUid] !== true && playerUid !== masterUid
+          );
+          draft.phase = "final";
+          draft.finalChallengePlayers = finalPlayers;
+          draft.finalChallengeIndex = 0;
+          if (finalPlayers.length === 0) {
+            draft.status = "roundFinished";
+            draft.turnEndsAt = 0;
+          } else {
+            draft.currentPlayerUid = finalPlayers[0];
+            draft.turnEndsAt = timestamp + 20000;
+          }
+        } else {
+          draft.turnEndsAt = Number(draft.secondsPerTurn || 0) > 0
+            ? timestamp + Number(draft.secondsPerTurn) * 1000 : 0;
+        }
+      }
+      outcome = "incorrect";
+      return true;
+    }
+
+    if (draft.phase === "final") {
+      const finalPlayers = Array.isArray(draft.finalChallengePlayers)
+        ? draft.finalChallengePlayers : [];
+      const index = Number(draft.finalChallengeIndex || 0);
+      if (finalPlayers[index] !== uid) {
+        reject("not-turn"); return false;
+      }
+      if (guess && guess === answer) {
+        draft.status = "roundFinished";
+        draft.roundWinnerUid = uid;
+        draft.roundWinnerName = draft.players[uid].name || "Player";
+        draft.turnEndsAt = 0;
+        outcome = "correct";
+        return true;
+      }
+      const nextIndex = index + 1;
+      if (nextIndex >= finalPlayers.length) {
+        draft.status = "roundFinished";
+        draft.roundWinnerUid = "";
+        draft.roundWinnerName = "";
+        draft.turnEndsAt = 0;
+      } else {
+        draft.finalChallengeIndex = nextIndex;
+        draft.currentPlayerUid = finalPlayers[nextIndex];
+        draft.turnEndsAt = timestamp + 20000;
+      }
+      outcome = "incorrect";
+      return true;
+    }
+
+    reject("not-playing"); return false;
+  });
+
+  await syncRoomProjections(db, room);
+  return { gameCode, outcome, room: buildSafeRoomView(room) };
+}
+
 export const createGame = onCall(
   { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
   createGameHandler
@@ -835,6 +973,10 @@ export const leaveGame = onCall(
 export const startGame = onCall(
   { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
   startGameHandler
+);
+export const submitWholeWordGuess = onCall(
+  { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
+  submitWholeWordGuessHandler
 );
 export const submitLetterGuess = onCall(
   { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
