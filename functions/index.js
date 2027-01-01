@@ -176,6 +176,16 @@ function buildSafeRoomView(room, revealedWord = "") {
       isActive: player.isActive === true, joinedAt: player.joinedAt
     };
   }
+  // Room hosts need this limited, non-secret roster to offer an unban action.
+  // Never copy arbitrary moderation fields from the canonical room.
+  const bannedPlayers = {};
+  for (const [uid, player] of Object.entries(room.bannedPlayers || {})) {
+    if (!player || typeof player !== "object") continue;
+    bannedPlayers[uid] = {
+      name: String(player.name || "Former player"),
+      bannedAt: Number(player.bannedAt || 0)
+    };
+  }
   return {
     gameCode: room.gameCode, hostUid: room.hostUid, hostName: room.hostName,
     wordMasterUid: room.wordMasterUid || "", currentPlayerUid: room.currentPlayerUid || "",
@@ -196,7 +206,7 @@ function buildSafeRoomView(room, revealedWord = "") {
     missedTurns: room.missedTurns || {}, eliminatedPlayers: room.eliminatedPlayers || {},
     finalChallengePlayers: Array.isArray(room.finalChallengePlayers) ? room.finalChallengePlayers : [],
     finalChallengeIndex: Number(room.finalChallengeIndex || 0),
-    createdAt: room.createdAt, revision: room.revision, players
+    createdAt: room.createdAt, revision: room.revision, players, bannedPlayers
   };
 }
 
