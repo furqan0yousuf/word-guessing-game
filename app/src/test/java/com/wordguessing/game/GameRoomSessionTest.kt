@@ -1,42 +1,36 @@
 package com.wordguessing.game
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class GameRoomSessionTest {
-
     private fun validResult(): GameBackendRoomResult {
         val uid = "authenticated-user"
         val player = mapOf<String, Any?>(
-            "name" to "player1",
-            "isHost" to true,
-            "isActive" to true,
-            "joinedAt" to 123L
+            "name" to "player1", "isHost" to true, "isActive" to true, "joinedAt" to 123L
         )
         return GameBackendRoomResult(
             gameCode = "123456",
             room = mapOf(
-                "gameCode" to "123456",
-                "roomType" to "private",
-                "isPublic" to false,
-                "hostUid" to uid,
-                "players" to mapOf(uid to player)
+                "gameCode" to "123456", "roomType" to "private", "isPublic" to false,
+                "hostUid" to uid, "players" to mapOf(uid to player)
             ),
             membership = mapOf(
-                "gameCode" to "123456",
-                "name" to "player1",
-                "isHost" to true,
-                "isActive" to true,
-                "joinedAt" to 123L,
-                "roomType" to "private"
+                "gameCode" to "123456", "name" to "player1", "isHost" to true,
+                "isActive" to true, "joinedAt" to 123L, "roomType" to "private"
             )
         )
     }
 
     @Test
-    fun acceptsConsistentAuthenticatedHostSession() {
-        assertNotNull(GameRoomSession.fromBackendResult(validResult(), "authenticated-user"))
+    fun acceptsConsistentAuthenticatedHostSessionWithTypedInitialRoom() {
+        val session = GameRoomSession.fromBackendResult(validResult(), "authenticated-user")
+        assertNotNull(session)
+        assertEquals("123456", session?.initialRoomView?.gameCode)
+        assertEquals("authenticated-user", session?.initialRoomView?.hostUid)
+        assertEquals("player1", session?.initialRoomView?.players?.get("authenticated-user")?.name)
     }
 
     @Test
@@ -64,10 +58,8 @@ class GameRoomSessionTest {
             room = validResult().room + (
                 "players" to mapOf(
                     "authenticated-user" to mapOf(
-                        "name" to "different",
-                        "isHost" to true,
-                        "isActive" to true,
-                        "joinedAt" to 123L
+                        "name" to "different", "isHost" to true,
+                        "isActive" to true, "joinedAt" to 123L
                     )
                 )
             )
@@ -100,6 +92,14 @@ class GameRoomSessionTest {
     fun rejectsFractionalMembershipTimestamp() {
         val result = validResult().copy(
             membership = validResult().membership + ("joinedAt" to 123.5)
+        )
+        assertNull(GameRoomSession.fromBackendResult(result, "authenticated-user"))
+    }
+
+    @Test
+    fun rejectsRoomProjectionWithMalformedCode() {
+        val result = validResult().copy(
+            room = validResult().room + ("gameCode" to "not-six-digits")
         )
         assertNull(GameRoomSession.fromBackendResult(result, "authenticated-user"))
     }
