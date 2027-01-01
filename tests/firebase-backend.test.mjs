@@ -100,7 +100,7 @@ test("room capacity is enforced and excess players wait outside the active-playe
   assert.equal(p2.membership.isActive, true);
   assert.equal(p3.membership.isActive, false);
   assert.equal(p4.membership.isActive, false);
-  await assert.rejects(join("player-e", "guest5"), e => e.code === "failed-precondition");
+  await assert.rejects(join("player-e", "guest5"), e => e.code === "resource-exhausted");
 });
 
 test("public games cannot be joined after starting; private games may be rejoined mid-game", async () => {
