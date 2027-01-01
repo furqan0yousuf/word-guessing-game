@@ -707,7 +707,10 @@ export const leaveGame = onCall(
   { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
   leaveGameHandler
 );
-export const startGame = onCall(\n  { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },\n  startGameHandler\n);\nexport const moderateRoomPlayer = onCall(
+export const startGame = onCall(
+  { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
+  startGameHandler
+);\nexport const moderateRoomPlayer = onCall(
   { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
   moderateRoomPlayerHandler
 );
