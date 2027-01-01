@@ -41,6 +41,15 @@ data class GameJoinRequest(
     val password: String
 )
 
+/** Normalized result returned by the trusted createGame/joinGame callables. */
+data class GameBackendRoomResult(
+    val gameCode: String,
+    val room: Map<String, Any?>,
+    val membership: Map<String, Any?>,
+    val manualWord: String? = null,
+    val warning: Map<String, Any?>? = null
+)
+
 object GameBackend {
 
     private val database: FirebaseDatabase by lazy { FirebaseDatabase.getInstance() }
@@ -134,6 +143,47 @@ object GameBackend {
         onSuccess,
         onFailure
     )
+
+    /**
+     * Typed create response helper. Rejects incomplete server responses before
+     * a screen attempts navigation or attaches a room listener.
+     */
+    fun createGameResult(
+        request: GameCreateRequest,
+        onSuccess: (GameBackendRoomResult) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) = createGame(request, { response ->
+        parseRoomResult(response)?.let(onSuccess)
+            ?: onFailure(IllegalStateException("The game server returned incomplete room details."))
+    }, onFailure)
+
+    /** Typed join response helper with the same response validation as creation. */
+    fun joinGameResult(
+        request: GameJoinRequest,
+        onSuccess: (GameBackendRoomResult) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) = joinGame(request, { response ->
+        parseRoomResult(response)?.let(onSuccess)
+            ?: onFailure(IllegalStateException("The game server returned incomplete room details."))
+    }, onFailure)
+
+    private fun parseRoomResult(response: Map<String, Any?>): GameBackendRoomResult? {
+        val gameCode = response["gameCode"] as? String ?: return null
+        if (!gameCode.matches(Regex("\\d{6}"))) return null
+        val room = response["room"] as? Map<*, *> ?: return null
+        val membership = response["membership"] as? Map<*, *> ?: return null
+        val normalizedRoom = room.entries.associate { it.key.toString() to it.value }
+        val normalizedMembership = membership.entries.associate { it.key.toString() to it.value }
+        val warning = (response["warning"] as? Map<*, *>)?.entries
+            ?.associate { it.key.toString() to it.value }
+        return GameBackendRoomResult(
+            gameCode = gameCode,
+            room = normalizedRoom,
+            membership = normalizedMembership,
+            manualWord = response["manualWord"] as? String,
+            warning = warning
+        )
+    }
 
     fun chooseNextWordMaster(
         gameCode: String,
