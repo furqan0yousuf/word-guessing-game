@@ -208,4 +208,16 @@ test("only the current host can kick, ban, and unban room players", async () => 
   }));
   assert.equal(unbanned.targetName, "guest1");
   assert.equal(await adminRead("backendGameRooms/" + created.gameCode + "/bannedPlayers/player-b"), null);
+
+  await joinGameHandler(request("player-b", {
+    gameCode: created.gameCode, playerName: "guest1", password: "correct horse"
+  }));
+  const kicked = await moderateRoomPlayerHandler(request("host-a", {
+    gameCode: created.gameCode, targetUid: "player-b", action: "kick"
+  }));
+  assert.equal(kicked.action, "kick");
+  assert.equal(kicked.targetName, "guest1");
+  assert.equal(await adminRead("backendGameRooms/" + created.gameCode + "/players/player-b"), null);
+  assert.equal(await adminRead("gameMemberships/" + created.gameCode + "/player-b"), null);
+  assert.equal(await adminRead("backendGameRooms/" + created.gameCode + "/bannedPlayers/player-b"), null);
 });
