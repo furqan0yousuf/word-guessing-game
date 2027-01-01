@@ -351,9 +351,19 @@ export async function joinGameHandler(request, dependencies = {}) {
   if (!transaction.committed) {
     const latest = transaction.snapshot?.val();
     console.warn("joinGame transaction aborted", { gameCode, uid, abortReason, roomStatus: latest?.status, roomType: latest?.roomType, roomIsPublic: latest?.isPublic, roomCapacity: latest?.roomCapacity, playerCount: Object.keys(latest?.players || {}).length });
-    if (latest?.bannedPlayers?.[uid]) fail("permission-denied", "The host has banned you from this room.");
-    if (latest?.isPublic && !latest?.players?.[latest?.hostUid]) {
+    // The transaction snapshot can be empty after an intentional abort, so
+    // use the callback's validated abort reason rather than relying on it.
+    if (abortReason === "room-banned" || latest?.bannedPlayers?.[uid]) {
+      fail("permission-denied", "The host has banned you from this room.");
+    }
+    if (abortReason === "public-host-missing" || (latest?.isPublic && !latest?.players?.[latest?.hostUid])) {
       fail("failed-precondition", "The host is no longer in this public game.");
+    }
+    if (abortReason.startsWith("status-")) {
+      fail("failed-precondition", "This game is no longer accepting players.");
+    }
+    if (abortReason === "room-capacity") {
+      fail("resource-exhausted", "This game has reached its room capacity.");
     }
     fail("failed-precondition", "This game is full or is no longer accepting players.");
   }
