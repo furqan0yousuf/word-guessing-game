@@ -16,6 +16,7 @@ data class GameRoomSession(
     val joinedAt: Long,
     val roomType: String,
     val initialRoom: Map<String, Any?>,
+    val initialRoomView: GameRoomView,
     val manualWordForHost: String?,
     val warning: Map<String, Any?>?
 ) {
@@ -40,19 +41,18 @@ data class GameRoomSession(
             val roomType = result.membership["roomType"] as? String ?: return null
             if (roomType != "public" && roomType != "private") return null
 
-            if (result.room["gameCode"] != result.gameCode) return null
-            if (result.room["roomType"] != roomType) return null
-            val isPublic = result.room["isPublic"] as? Boolean ?: return null
-            if (isPublic != (roomType == "public")) return null
+            val roomView = GameRoomView.fromMap(result.room, result.gameCode) ?: return null
+            if (roomView.gameCode != result.gameCode) return null
+            if (roomView.roomType != roomType) return null
+            if (roomView.isPublic != (roomType == "public")) return null
 
-            val hostUid = result.room["hostUid"] as? String ?: return null
+            val hostUid = roomView.hostUid
             if (hostUid.isBlank()) return null
-            val players = result.room["players"] as? Map<*, *> ?: return null
-            val player = players[currentUid] as? Map<*, *> ?: return null
-            if (player["name"] != name) return null
-            if ((player["isHost"] as? Boolean) != isHost) return null
-            if ((player["isActive"] as? Boolean) != isActive) return null
-            if (player["joinedAt"].asLongOrNull() != joinedAt) return null
+            val player = roomView.players[currentUid] ?: return null
+            if (player.name != name) return null
+            if (player.isHost != isHost) return null
+            if (player.isActive != isActive) return null
+            if (player.joinedAt != joinedAt) return null
             if (isHost != (hostUid == currentUid)) return null
 
             return GameRoomSession(
@@ -64,6 +64,7 @@ data class GameRoomSession(
                 joinedAt = joinedAt,
                 roomType = roomType,
                 initialRoom = result.room,
+                initialRoomView = roomView,
                 manualWordForHost = result.manualWord,
                 warning = result.warning
             )
