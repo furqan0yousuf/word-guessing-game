@@ -214,6 +214,7 @@ test("only the current host can kick, ban, and unban room players", async () => 
   }));
   assert.equal(unbanned.targetName, "guest1");
   assert.equal(await adminRead("backendGameRooms/" + created.gameCode + "/bannedPlayers/player-b"), null);
+  assert.equal(await adminRead("gameRoomViews/" + created.gameCode + "/bannedPlayers/player-b"), null);
 
   await joinGameHandler(request("player-b", {
     gameCode: created.gameCode, playerName: "guest1", password: "correct horse"
