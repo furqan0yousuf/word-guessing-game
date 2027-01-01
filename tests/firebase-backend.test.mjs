@@ -333,10 +333,9 @@ test("whole-word guesses are checked against the protected answer on the server"
     { now: () => 2000 }
   );
   assert.equal(wrong.outcome, "incorrect");
-  assert.equal(wrong.room.currentPlayerUid, "host-a");
+  assert.equal(wrong.room.currentPlayerUid, "player-b");
   assert.equal("word" in wrong.room, false);
 
-  await adminWrite("backendGameRooms/" + created.gameCode + "/currentPlayerUid", "player-b");
   const correct = await submitWholeWordGuessHandler(
     request("player-b", { gameCode: created.gameCode, guess: "orchard" }),
     { now: () => 3000 }
@@ -365,7 +364,7 @@ test("final challenge whole-word guesses advance securely and finish without a w
     { now: () => 5000 }
   );
   assert.equal(skipped.room.currentPlayerUid, "player-c");
-  assert.equal(skipped.room.finalChallengeIndex, 1);
+  assert.equal((await adminRead("backendGameRooms/" + created.gameCode + "/finalChallengeIndex")), 1);
 
   const finished = await submitWholeWordGuessHandler(
     request("player-c", { gameCode: created.gameCode, guess: "" }),
