@@ -17,6 +17,12 @@ data class GameRoomPlayer(
     val joinedAt: Long
 )
 
+data class GameRoomBannedPlayer(
+    val uid: String,
+    val name: String,
+    val bannedAt: Long
+)
+
 data class GameRoomView(
     val gameCode: String,
     val hostUid: String,
@@ -53,7 +59,8 @@ data class GameRoomView(
     val finalChallengeIndex: Int,
     val createdAt: Long,
     val revision: Long,
-    val players: Map<String, GameRoomPlayer>
+    val players: Map<String, GameRoomPlayer>,
+    val bannedPlayers: Map<String, GameRoomBannedPlayer>
 ) {
     companion object {
         fun fromSnapshot(snapshot: DataSnapshot): GameRoomView? {
@@ -91,6 +98,16 @@ data class GameRoomView(
                 val count = child.getValue(Int::class.java) ?: return@mapNotNull null
                 uid to count
             }.toMap()
+
+            val bannedPlayers = linkedMapOf<String, GameRoomBannedPlayer>()
+            snapshot.child("bannedPlayers").children.forEach { child ->
+                val uid = child.key ?: return@forEach
+                bannedPlayers[uid] = GameRoomBannedPlayer(
+                    uid = uid,
+                    name = child.child("name").getValue(String::class.java) ?: "Former player",
+                    bannedAt = child.child("bannedAt").getValue(Long::class.java) ?: 0L
+                )
+            }
 
             return GameRoomView(
                 gameCode = gameCode,
@@ -132,7 +149,8 @@ data class GameRoomView(
                 finalChallengeIndex = snapshot.child("finalChallengeIndex").getValue(Int::class.java) ?: 0,
                 createdAt = snapshot.child("createdAt").getValue(Long::class.java) ?: 0L,
                 revision = snapshot.child("revision").getValue(Long::class.java) ?: 0L,
-                players = players
+                players = players,
+                bannedPlayers = bannedPlayers
             )
         }
     }
