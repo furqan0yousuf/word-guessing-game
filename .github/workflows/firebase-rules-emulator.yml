@@ -53,5 +53,5 @@ jobs:
       - name: Install backend function dependencies
         run: npm install --prefix functions --no-audit --no-fund
 
-      - name: Run create/join backend emulator tests
+      - name: Run backend emulator tests
         run: npm run test:backend
