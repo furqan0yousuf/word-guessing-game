@@ -6,7 +6,7 @@ const projectId = "demo-fysi-backend";
 process.env.GCLOUD_PROJECT = projectId;
 process.env.FIREBASE_DATABASE_EMULATOR_HOST ||= "127.0.0.1:9002";
 const {
-  createGameHandler, joinGameHandler, leaveGameHandler, moderateRoomPlayerHandler, cleanupBackendForTests,
+  createGameHandler, joinGameHandler, leaveGameHandler, moderateRoomPlayerHandler, startGameHandler, cleanupBackendForTests,
   readDatabaseForTests, writeDatabaseForTests, clearDatabaseForTests
 } = await import("../functions/index.js");
 async function adminRead(path) { return readDatabaseForTests(path); }
@@ -220,4 +220,41 @@ test("only the current host can kick, ban, and unban room players", async () => 
   assert.equal(await adminRead("backendGameRooms/" + created.gameCode + "/players/player-b"), null);
   assert.equal(await adminRead("gameMemberships/" + created.gameCode + "/player-b"), null);
   assert.equal(await adminRead("backendGameRooms/" + created.gameCode + "/bannedPlayers/player-b"), null);
+});
+
+
+test("only the host can start a room and at least two active players are required", async () => {
+  const created = await createGameHandler(request("host-a", baseCreate));
+  await assert.rejects(startGameHandler(request("player-b", { gameCode: created.gameCode })), e => e.code === "permission-denied");
+  await assert.rejects(startGameHandler(request("host-a", { gameCode: created.gameCode })), e => e.code === "failed-precondition");
+  await joinGameHandler(request("player-b", { gameCode: created.gameCode, playerName: "guest1", password: "correct horse" }));
+  const started = await startGameHandler(request("host-a", { gameCode: created.gameCode }), { now: () => 5000 });
+  assert.equal(started.status, "playing");
+  assert.equal(started.roundNumber, 1);
+  const room = await adminRead("backendGameRooms/" + created.gameCode);
+  const view = await adminRead("gameRoomViews/" + created.gameCode);
+  assert.equal(room.currentPlayerUid, "host-a");
+  assert.equal(room.wordMasterUid, "");
+  assert.equal(typeof room.actualCategory, "string");
+  assert.equal("secretWord" in room, false);
+  assert.equal("word" in view, false);
+  const secret = await adminRead("gameSecrets/" + created.gameCode + "/host-a");
+  assert.ok(secret.word.length > 0);
+  assert.equal(secret.category, room.actualCategory);
+  assert.equal(await adminRead("publicGameListings/" + created.gameCode), null);
+});
+
+test("manual-word start assigns the host as word master and stores the answer separately", async () => {
+  const created = await createGameHandler(request("host-a", {
+    ...baseCreate, wordSelection: "Manual Word", manualWord: "ORCHARD"
+  }));
+  await joinGameHandler(request("player-b", { gameCode: created.gameCode, playerName: "guest1", password: "correct horse" }));
+  const started = await startGameHandler(request("host-a", { gameCode: created.gameCode }));
+  assert.equal(started.wordMasterUid, "host-a");
+  assert.equal(started.currentPlayerUid, "player-b");
+  const room = await adminRead("backendGameRooms/" + created.gameCode);
+  const secret = await adminRead("gameSecrets/" + created.gameCode + "/host-a");
+  assert.equal(room.wordMasterUid, "host-a");
+  assert.equal(secret.word, "ORCHARD");
+  assert.equal("manualWord" in (await adminRead("gameRoomViews/" + created.gameCode)), false);
 });
