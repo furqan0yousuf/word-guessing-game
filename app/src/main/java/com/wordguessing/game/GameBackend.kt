@@ -1,5 +1,7 @@
 package com.wordguessing.game
 
+import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.HttpsCallableResult
 
@@ -11,6 +13,14 @@ import com.google.firebase.functions.HttpsCallableResult
  * rooms to the protected backend while still expecting to read /games.
  */
 object GameBackend {
+
+    private val database: FirebaseDatabase by lazy { FirebaseDatabase.getInstance() }
+
+    fun roomViewReference(gameCode: String): DatabaseReference =
+        database.getReference("gameRoomViews").child(gameCode)
+
+    fun publicListingsReference(): DatabaseReference =
+        database.getReference("publicGameListings")
 
     private val functions: FirebaseFunctions by lazy {
         FirebaseFunctions.getInstance("us-central1")
