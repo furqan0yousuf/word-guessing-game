@@ -15,7 +15,6 @@ data class GameRoomSession(
     val isActive: Boolean,
     val joinedAt: Long,
     val roomType: String,
-    val initialRoom: Map<String, Any?>,
     val initialRoomView: GameRoomView,
     val manualWordForHost: String?,
     val warning: Map<String, Any?>?
@@ -63,7 +62,6 @@ data class GameRoomSession(
                 isActive = isActive,
                 joinedAt = joinedAt,
                 roomType = roomType,
-                initialRoom = result.room,
                 initialRoomView = roomView,
                 manualWordForHost = result.manualWord,
                 warning = result.warning
