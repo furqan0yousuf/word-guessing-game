@@ -6,7 +6,7 @@ const projectId = "demo-fysi-backend";
 process.env.GCLOUD_PROJECT = projectId;
 process.env.FIREBASE_DATABASE_EMULATOR_HOST ||= "127.0.0.1:9002";
 const {
-  createGameHandler, joinGameHandler, leaveGameHandler, moderateRoomPlayerHandler, startGameHandler, cleanupBackendForTests,
+  createGameHandler, joinGameHandler, leaveGameHandler, moderateRoomPlayerHandler, startGameHandler, submitLetterGuessHandler, cleanupBackendForTests,
   readDatabaseForTests, writeDatabaseForTests, clearDatabaseForTests
 } = await import("../functions/index.js");
 async function adminRead(path) { return readDatabaseForTests(path); }
@@ -257,4 +257,65 @@ test("manual-word start assigns the host as word master and stores the answer se
   assert.equal(room.wordMasterUid, "host-a");
   assert.equal(secret.word, "ORCHARD");
   assert.equal("manualWord" in (await adminRead("gameRoomViews/" + created.gameCode)), false);
+});
+
+
+test("letter guesses are validated by the server and update score and turns without exposing the answer", async () => {
+  const created = await createGameHandler(request("host-a", {
+    ...baseCreate, maxPlayers: 3, wordSelection: "Manual Word", manualWord: "ORCHARD"
+  }));
+  await joinGameHandler(request("player-b", { gameCode: created.gameCode, playerName: "guest1", password: "correct horse" }));
+  await joinGameHandler(request("player-c", { gameCode: created.gameCode, playerName: "guest2", password: "correct horse" }));
+  await startGameHandler(request("host-a", { gameCode: created.gameCode }), { now: () => 1000 });
+
+  await assert.rejects(
+    submitLetterGuessHandler(request("host-a", { gameCode: created.gameCode, letter: "O" }), { now: () => 2000 }),
+    error => error.code === "permission-denied"
+  );
+  const correct = await submitLetterGuessHandler(
+    request("player-b", { gameCode: created.gameCode, letter: "O" }),
+    { now: () => 2000 }
+  );
+  assert.equal(correct.outcome, "correct");
+  assert.equal(correct.points, 1);
+  assert.equal(correct.room.currentPlayerUid, "player-b");
+  assert.equal(correct.room.players["player-b"].name, "guest1");
+  const roomAfterCorrect = await adminRead("backendGameRooms/" + created.gameCode);
+  assert.equal(roomAfterCorrect.scores["player-b"], 1);
+  assert.equal(roomAfterCorrect.guessedLetters.O, true);
+  assert.equal("secretWord" in roomAfterCorrect, false);
+  assert.equal("word" in correct.room, false);
+
+  await assert.rejects(
+    submitLetterGuessHandler(request("player-b", { gameCode: created.gameCode, letter: "O" }), { now: () => 3000 }),
+    error => error.code === "already-exists"
+  );
+  const incorrect = await submitLetterGuessHandler(
+    request("player-b", { gameCode: created.gameCode, letter: "Z" }),
+    { now: () => 4000 }
+  );
+  assert.equal(incorrect.outcome, "incorrect");
+  assert.equal(incorrect.room.currentPlayerUid, "player-c");
+  assert.equal(incorrect.room.completedTurns, 1);
+});
+
+test("letter guess rejects invalid letters, non-members, and expired turns", async () => {
+  const created = await createGameHandler(request("host-a", {
+    ...baseCreate, maxPlayers: 3, wordSelection: "Manual Word", manualWord: "ORCHARD"
+  }));
+  await joinGameHandler(request("player-b", { gameCode: created.gameCode, playerName: "guest1", password: "correct horse" }));
+  await joinGameHandler(request("player-c", { gameCode: created.gameCode, playerName: "guest2", password: "correct horse" }));
+  await startGameHandler(request("host-a", { gameCode: created.gameCode }), { now: () => 1000 });
+  await assert.rejects(
+    submitLetterGuessHandler(request("player-b", { gameCode: created.gameCode, letter: "AB" }), { now: () => 2000 }),
+    error => error.code === "invalid-argument"
+  );
+  await assert.rejects(
+    submitLetterGuessHandler(request("outsider", { gameCode: created.gameCode, letter: "O" }), { now: () => 2000 }),
+    error => error.code === "permission-denied"
+  );
+  await assert.rejects(
+    submitLetterGuessHandler(request("player-b", { gameCode: created.gameCode, letter: "O" }), { now: () => 22000 }),
+    error => error.code === "deadline-exceeded"
+  );
 });
