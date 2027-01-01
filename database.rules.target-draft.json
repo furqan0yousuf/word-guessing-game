@@ -19,7 +19,7 @@
     "gameSecrets": {
       "$gameCode": {
         "$secretId": {
-          ".read": "auth != null && data.child('authorizedWordMasterUid').val() == auth.uid && root.child('gameRoomViews').child($gameCode).child('wordMasterUid').val() == auth.uid && root.child('gameMemberships').child($gameCode).child(auth.uid).exists()",
+          ".read": "auth != null && data.child('authorizedWordMasterUid').val() == auth.uid && root.child('gameRoomViews').child($gameCode).child('wordMasterUid').val() == auth.uid && data.child('roundNumber').val() == root.child('gameRoomViews').child($gameCode).child('roundNumber').val() && root.child('gameMemberships').child($gameCode).child(auth.uid).exists()",
           ".write": false
         }
       }
