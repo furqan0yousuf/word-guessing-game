@@ -46,6 +46,12 @@ object GameBackend {
         onFailure
     )
 
+    fun missedTurn(
+        gameCode: String,
+        onSuccess: (Map<String, Any?>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) = call("missedTurn", mapOf("gameCode" to gameCode), onSuccess, onFailure)
+
     fun leaveGame(
         gameCode: String,
         onSuccess: (Map<String, Any?>) -> Unit,
