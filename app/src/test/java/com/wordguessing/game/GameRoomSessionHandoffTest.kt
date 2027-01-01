@@ -55,7 +55,6 @@ class GameRoomSessionHandoffTest {
     @Test
     fun receiverAcceptsHandoffOnlyForMatchingAuthenticatedUid() {
         val extras = GameRoomSessionHandoff.toExtras(validSession())
-
         val identity = GameRoomSessionHandoff.fromExtras(extras, "authenticated-user")
 
         assertNotNull(identity)
