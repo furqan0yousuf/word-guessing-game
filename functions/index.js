@@ -1066,7 +1066,7 @@ export async function chooseNextWordMasterHandler(request, dependencies = {}) {
   const data = request.data || {};
   const gameCode = data.gameCode;
   const targetUid = data.targetUid;
-  if (typeof gameCode !== "string" || !/^\\d{6}$/.test(gameCode)) {
+  if (typeof gameCode !== "string" || !/^\d{6}$/.test(gameCode)) {
     fail("invalid-argument", "Game code must contain exactly 6 digits.");
   }
   if (typeof targetUid !== "string" || !targetUid || targetUid.length > 128) {
@@ -1097,7 +1097,7 @@ export async function startNextRoundHandler(request, dependencies = {}) {
   const now = dependencies.now || Date.now;
   const data = request.data || {};
   const gameCode = data.gameCode;
-  if (typeof gameCode !== "string" || !/^\\d{6}$/.test(gameCode)) {
+  if (typeof gameCode !== "string" || !/^\d{6}$/.test(gameCode)) {
     fail("invalid-argument", "Game code must contain exactly 6 digits.");
   }
 
