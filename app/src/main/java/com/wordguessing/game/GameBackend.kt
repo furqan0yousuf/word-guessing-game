@@ -1,5 +1,6 @@
 package com.wordguessing.game
 
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.DataSnapshot
@@ -80,6 +81,39 @@ object GameBackend {
         }
         roomViewReference(gameCode).addValueEventListener(listener)
         return listener
+    }
+
+    /**
+     * Authenticates the navigation identity before attaching a room listener.
+     *
+     * The expected UID is only a hint carried across the Activity boundary;
+     * FirebaseAuth remains authoritative. Database rules still enforce actual
+     * membership on every read. A null return means no listener was attached.
+     */
+    fun observeRoomViewForAuthenticatedUser(
+        gameCode: String,
+        expectedUid: String,
+        onUpdate: (GameRoomView?) -> Unit,
+        onFailure: (Exception) -> Unit
+    ): ValueEventListener? {
+        val authenticatedUid = FirebaseAuth.getInstance().currentUser?.uid
+        if (authenticatedUid.isNullOrBlank()) {
+            onFailure(IllegalStateException("Please sign in to access this game."))
+            return null
+        }
+        if (expectedUid.isBlank() || expectedUid != authenticatedUid) {
+            onFailure(IllegalStateException("The game session does not match the signed-in account."))
+            return null
+        }
+        if (!gameCode.matches(Regex("\\d{6}"))) {
+            onFailure(IllegalArgumentException("The game code is invalid."))
+            return null
+        }
+        return observeRoomView(
+            gameCode = gameCode,
+            onUpdate = onUpdate,
+            onCancelled = { error -> onFailure(error.toException()) }
+        )
     }
 
     fun removeRoomViewListener(gameCode: String, listener: ValueEventListener) {
@@ -176,7 +210,7 @@ object GameBackend {
         onSuccess: (GameRoomSession) -> Unit,
         onFailure: (Exception) -> Unit
     ) {
-        val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
         if (uid.isNullOrBlank()) {
             onFailure(IllegalStateException("Please sign in before creating a game."))
             return
@@ -200,7 +234,7 @@ object GameBackend {
         onSuccess: (GameRoomSession) -> Unit,
         onFailure: (Exception) -> Unit
     ) {
-        val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
         if (uid.isNullOrBlank()) {
             onFailure(IllegalStateException("Please sign in before joining a game."))
             return
