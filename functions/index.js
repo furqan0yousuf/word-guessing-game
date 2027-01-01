@@ -381,6 +381,188 @@ export async function joinGameHandler(request, dependencies = {}) {
   return safeResult(room, uid, warning, true);
 }
 
+function orderedRoomPlayers(room) {
+  return Object.entries(room.players || {})
+    .filter(([uid, player]) => Boolean(uid) && player && typeof player === "object")
+    .sort((a, b) => Number(a[1].joinedAt || 0) - Number(b[1].joinedAt || 0));
+}
+
+function chooseNextTurnPlayer(room, orderedIds, leavingUid) {
+  const activeIds = orderedIds.filter(uid => room.players?.[uid]?.isActive === true);
+  const eligible = activeIds.filter(uid =>
+    uid !== room.wordMasterUid && room.eliminatedPlayers?.[uid] !== true
+  );
+  if (!eligible.length) return activeIds[0] || "";
+  const priorOrder = orderedRoomPlayers({ ...room, players: {
+    ...room.players,
+    [leavingUid]: room.players?.[leavingUid] || { joinedAt: 0 }
+  }}).map(([uid]) => uid);
+  const oldIndex = priorOrder.indexOf(leavingUid);
+  if (oldIndex < 0) return eligible[0];
+  for (let step = 1; step <= priorOrder.length; step++) {
+    const candidate = priorOrder[(oldIndex + step) % priorOrder.length];
+    if (eligible.includes(candidate)) return candidate;
+  }
+  return eligible[0];
+}
+
+async function transactCanonicalRoom(db, gameCode, mutate) {
+  const ref = db.ref("backendGameRooms/" + gameCode);
+  const initialSnapshot = await ref.get();
+  if (!initialSnapshot.exists()) fail("not-found", "Game not found.");
+  const initialRoom = initialSnapshot.val();
+  let abortReason = "not-committed";
+  const result = await ref.transaction(current => {
+    const source = current ?? initialRoom;
+    if (!source) { abortReason = "room-missing"; return; }
+    const room = JSON.parse(JSON.stringify(source));
+    const accepted = mutate(room, reason => { abortReason = reason; });
+    if (!accepted) return;
+    room.revision = Number(room.revision || 0) + 1;
+    return room;
+  }, undefined, false);
+  if (!result.committed) {
+    if (abortReason === "not-committed") fail("failed-precondition", "The room changed. Please refresh and try again.");
+    if (abortReason === "not-found") fail("not-found", "Game not found.");
+    if (abortReason === "not-member") fail("permission-denied", "You are no longer a member of this room.");
+    if (abortReason === "not-host") fail("permission-denied", "Only the current host can manage players.");
+    if (abortReason === "target-missing") fail("not-found", "That player is no longer in this room.");
+    if (abortReason === "invalid-action") fail("invalid-argument", "Unsupported moderation action.");
+    fail("failed-precondition", "This room cannot be updated right now.");
+  }
+  return result.snapshot.val();
+}
+
+export async function leaveGameHandler(request, dependencies = {}) {
+  const uid = requireAuth(request);
+  const db = dependencies.database || getDatabase();
+  const data = request.data || {};
+  const gameCode = data.gameCode;
+  if (typeof gameCode !== "string" || !/^\\d{6}$/.test(gameCode)) {
+    fail("invalid-argument", "Game code must contain exactly 6 digits.");
+  }
+
+  const room = await transactCanonicalRoom(db, gameCode, (draft, reject) => {
+    if (!draft.players?.[uid]) { reject("not-member"); return false; }
+    const originalOrder = orderedRoomPlayers(draft).map(([playerUid]) => playerUid);
+    const oldHostUid = draft.hostUid || "";
+    const oldMasterUid = draft.wordMasterUid || "";
+    const oldCurrentUid = draft.currentPlayerUid || "";
+    delete draft.players[uid];
+
+    const remaining = orderedRoomPlayers(draft).map(([playerUid]) => playerUid);
+    if (!remaining.length) {
+      draft.status = "closed";
+      draft.closedAt = Date.now();
+      draft.hostUid = "";
+      draft.hostName = "";
+      draft.wordMasterUid = "";
+      draft.currentPlayerUid = "";
+      draft.turnEndsAt = 0;
+      draft.players = {};
+      return true;
+    }
+
+    const activeRemaining = remaining.filter(playerUid => draft.players[playerUid].isActive === true);
+    if (oldHostUid === uid || !draft.players[oldHostUid]) {
+      const nextHost = activeRemaining[0] || remaining[0];
+      draft.hostUid = nextHost;
+      draft.hostName = draft.players[nextHost].name || "Player";
+      for (const playerUid of remaining) draft.players[playerUid].isHost = playerUid === nextHost;
+      draft.hostDisconnectedAt = null;
+    }
+
+    if (oldMasterUid === uid) {
+      draft.wordMasterUid = activeRemaining[0] || "";
+    }
+
+    if (oldCurrentUid === uid) {
+      const eligible = activeRemaining.filter(playerUid =>
+        playerUid !== draft.wordMasterUid && draft.eliminatedPlayers?.[playerUid] !== true
+      );
+      let next = eligible[0] || activeRemaining[0] || "";
+      const oldIndex = originalOrder.indexOf(uid);
+      if (oldIndex >= 0) {
+        for (let step = 1; step <= originalOrder.length; step++) {
+          const candidate = originalOrder[(oldIndex + step) % originalOrder.length];
+          if (eligible.includes(candidate)) { next = candidate; break; }
+        }
+      }
+      draft.currentPlayerUid = next;
+      draft.turnEndsAt = next && Number(draft.secondsPerTurn || 0) > 0
+        ? Date.now() + Number(draft.secondsPerTurn) * 1000 : 0;
+    }
+
+    if (activeRemaining.length === 1) {
+      draft.currentPlayerUid = activeRemaining[0];
+      draft.wordMasterUid = "";
+      draft.phase = "normal";
+      draft.turnEndsAt = Number(draft.secondsPerTurn || 0) > 0
+        ? Date.now() + Number(draft.secondsPerTurn) * 1000 : 0;
+    } else if (!activeRemaining.length) {
+      draft.currentPlayerUid = "";
+      draft.turnEndsAt = 0;
+    }
+    return true;
+  });
+
+  await db.ref("gameMemberships/" + gameCode + "/" + uid).remove();
+  await syncRoomProjections(db, room);
+  return { gameCode, status: room.status, remainingPlayers: playerCount(room) };
+}
+
+export async function moderateRoomPlayerHandler(request, dependencies = {}) {
+  const uid = requireAuth(request);
+  const db = dependencies.database || getDatabase();
+  const data = request.data || {};
+  const gameCode = data.gameCode;
+  const targetUid = data.targetUid;
+  const action = data.action;
+  if (typeof gameCode !== "string" || !/^\\d{6}$/.test(gameCode)) fail("invalid-argument", "Game code must contain exactly 6 digits.");
+  if (typeof targetUid !== "string" || !targetUid || targetUid.length > 128 || targetUid === uid) {
+    fail("invalid-argument", "Choose another player to manage.");
+  }
+  if (!["kick", "ban", "unban"].includes(action)) fail("invalid-argument", "Unsupported moderation action.");
+
+  const room = await transactCanonicalRoom(db, gameCode, (draft, reject) => {
+    if (draft.hostUid !== uid || !draft.players?.[uid]?.isHost) {
+      reject("not-host"); return false;
+    }
+    if (action === "unban") {
+      if (!draft.bannedPlayers?.[targetUid]) { reject("target-missing"); return false; }
+      delete draft.bannedPlayers[targetUid];
+      return true;
+    }
+    const target = draft.players?.[targetUid];
+    if (!target) { reject("target-missing"); return false; }
+    if (action === "ban") {
+      draft.bannedPlayers ||= {};
+      draft.bannedPlayers[targetUid] = {
+        bannedAt: Date.now(), name: String(target.name || "Former player")
+      };
+    }
+    delete draft.players[targetUid];
+    return true;
+  });
+
+  if (action === "unban") {
+    await syncRoomProjections(db, room);
+    return { gameCode, action, targetUid, targetName: room.bannedPlayers?.[targetUid]?.name || "Player" };
+  }
+
+  await db.ref("gameMemberships/" + gameCode + "/" + targetUid).remove();
+  if (action === "ban") {
+    const notificationRef = db.ref("playerNotifications/" + targetUid).push();
+    await notificationRef.set({
+      title: "Banned from a game room",
+      message: "The host banned you from room " + gameCode + ". You can still view this notice in your FySi notifications.",
+      type: "room_ban", gameCode, createdAt: Date.now(), read: false
+    });
+  }
+  await syncRoomProjections(db, room);
+  return { gameCode, action, targetUid, targetName: room.bannedPlayers?.[targetUid]?.name || "Player" };
+}
+
 export const createGame = onCall(
   { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
   createGameHandler
