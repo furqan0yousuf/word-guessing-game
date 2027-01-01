@@ -6,7 +6,7 @@ const projectId = "demo-fysi-backend";
 process.env.GCLOUD_PROJECT = projectId;
 process.env.FIREBASE_DATABASE_EMULATOR_HOST ||= "127.0.0.1:9002";
 const {
-  createGameHandler, joinGameHandler, leaveGameHandler, moderateRoomPlayerHandler, startGameHandler, submitLetterGuessHandler, submitWholeWordGuessHandler, cleanupBackendForTests,
+  createGameHandler, joinGameHandler, leaveGameHandler, moderateRoomPlayerHandler, startGameHandler, submitLetterGuessHandler, submitWholeWordGuessHandler, missedTurnHandler, cleanupBackendForTests,
   readDatabaseForTests, writeDatabaseForTests, clearDatabaseForTests
 } = await import("../functions/index.js");
 async function adminRead(path) { return readDatabaseForTests(path); }
@@ -373,4 +373,67 @@ test("final challenge whole-word guesses advance securely and finish without a w
   );
   assert.equal(finished.room.status, "roundFinished");
   assert.equal(finished.room.roundWinnerUid, "");
+});
+
+
+test("missed turns require the active current player and an expired server deadline", async () => {
+  const created = await createGameHandler(request("host-a", {
+    ...baseCreate, maxPlayers: 3, totalTurns: 10, wordSelection: "Manual Word", manualWord: "ORCHARD"
+  }));
+  await joinGameHandler(request("player-b", { gameCode: created.gameCode, playerName: "guest1", password: "correct horse" }));
+  await joinGameHandler(request("player-c", { gameCode: created.gameCode, playerName: "guest2", password: "correct horse" }));
+  await startGameHandler(request("host-a", { gameCode: created.gameCode }), { now: () => 1000 });
+
+  await assert.rejects(
+    missedTurnHandler(request("player-b", { gameCode: created.gameCode }), { now: () => 30000 }),
+    error => error.code === "permission-denied"
+  );
+  await assert.rejects(
+    missedTurnHandler(request("host-a", { gameCode: created.gameCode }), { now: () => 5000 }),
+    error => error.code === "deadline-exceeded"
+  );
+  const missed = await missedTurnHandler(
+    request("host-a", { gameCode: created.gameCode }), { now: () => 22000 }
+  );
+  assert.equal(missed.missedTurns, 1);
+  assert.equal(missed.eliminated, false);
+  assert.equal(missed.room.currentPlayerUid, "player-b");
+  assert.equal(missed.room.completedTurns, 1);
+});
+
+test("third missed turn eliminates a player in a three-player game and advances the round", async () => {
+  const created = await createGameHandler(request("host-a", {
+    ...baseCreate, maxPlayers: 3, totalTurns: 10
+  }));
+  await joinGameHandler(request("player-b", { gameCode: created.gameCode, playerName: "guest1", password: "correct horse" }));
+  await joinGameHandler(request("player-c", { gameCode: created.gameCode, playerName: "guest2", password: "correct horse" }));
+  await startGameHandler(request("host-a", { gameCode: created.gameCode }), { now: () => 1000 });
+  await adminWrite("backendGameRooms/" + created.gameCode + "/missedTurns/host-a", 2);
+  await adminWrite("backendGameRooms/" + created.gameCode + "/turnEndsAt", 2000);
+
+  const result = await missedTurnHandler(
+    request("host-a", { gameCode: created.gameCode }), { now: () => 3000 }
+  );
+  assert.equal(result.missedTurns, 3);
+  assert.equal(result.eliminated, true);
+  assert.equal(result.room.eliminatedPlayers["host-a"], true);
+  assert.equal(result.room.currentPlayerUid, "player-b");
+  assert.equal(result.room.completedTurns, 1);
+});
+
+test("missed turn can move the game into the final challenge", async () => {
+  const created = await createGameHandler(request("host-a", {
+    ...baseCreate, maxPlayers: 2, totalTurns: 1
+  }));
+  await joinGameHandler(request("player-b", { gameCode: created.gameCode, playerName: "guest1", password: "correct horse" }));
+  await startGameHandler(request("host-a", { gameCode: created.gameCode }), { now: () => 1000 });
+  await adminWrite("backendGameRooms/" + created.gameCode + "/turnEndsAt", 2000);
+
+  const result = await missedTurnHandler(
+    request("host-a", { gameCode: created.gameCode }), { now: () => 3000 }
+  );
+  assert.equal(result.room.phase, "final");
+  assert.equal(result.room.currentPlayerUid, "player-b");
+  assert.equal(result.room.finalChallengeIndex, 0);
+  assert.equal(result.room.turnEndsAt, 23000);
 });
