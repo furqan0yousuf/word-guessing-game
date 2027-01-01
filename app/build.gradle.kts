@@ -33,6 +33,7 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("com.google.firebase:firebase-database:22.0.0")
     implementation("com.google.firebase:firebase-auth:24.0.1")
+    implementation("com.google.firebase:firebase-functions:22.1.1")
     implementation("com.google.android.gms:play-services-ads:25.5.0")
     implementation("com.google.android.ump:user-messaging-platform:4.0.0")
     implementation("com.android.billingclient:billing:9.1.0")
