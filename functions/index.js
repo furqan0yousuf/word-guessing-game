@@ -303,6 +303,11 @@ export async function joinGameHandler(request, dependencies = {}) {
       !(await verifyPassword(enteredPassword, initialRoom.passwordVerifier))) {
     fail("permission-denied", "Incorrect game password.");
   }
+  // Reject an existing room ban before entering the RTDB transaction. This
+  // also avoids depending on an initially empty local transaction cache.
+  if (initialRoom.bannedPlayers && initialRoom.bannedPlayers[uid]) {
+    fail("permission-denied", "The host has banned you from this room.");
+  }
 
   let abortReason = "not-committed";
   const transaction = await roomRef.transaction(current => {
