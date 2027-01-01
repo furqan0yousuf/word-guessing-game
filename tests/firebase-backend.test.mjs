@@ -163,6 +163,36 @@ test("leave removes membership, transfers host, and updates the safe room projec
   assert.equal(await adminRead("gameMemberships/" + created.gameCode + "/host-a"), null);
 });
 
+test("host departure preserves waiting players and transfers host to the earliest remaining active player", async () => {
+  const created = await createGameHandler(request("host-a", {
+    ...baseCreate, maxPlayers: 2, roomCapacity: 4
+  }));
+  await joinGameHandler(request("player-b", {
+    gameCode: created.gameCode, playerName: "guest1", password: "correct horse"
+  }));
+  await joinGameHandler(request("player-c", {
+    gameCode: created.gameCode, playerName: "guest2", password: "correct horse"
+  }));
+
+  const before = await adminRead("backendGameRooms/" + created.gameCode);
+  assert.equal(before.players["player-b"].isActive, true);
+  assert.equal(before.players["player-c"].isActive, false);
+
+  await leaveGameHandler(request("host-a", { gameCode: created.gameCode }));
+
+  const room = await adminRead("backendGameRooms/" + created.gameCode);
+  const view = await adminRead("gameRoomViews/" + created.gameCode);
+  assert.equal(room.hostUid, "player-b");
+  assert.equal(room.players["player-b"].isHost, true);
+  assert.equal(room.players["player-b"].isActive, true);
+  assert.equal(room.players["player-c"].isActive, false);
+  assert.equal(view.hostUid, "player-b");
+  assert.equal(view.players["player-c"].isActive, false);
+  assert.equal(await adminRead("gameMemberships/" + created.gameCode + "/host-a"), null);
+  assert.ok(await adminRead("gameMemberships/" + created.gameCode + "/player-c"));
+});
+
+
 test("last player leaving closes the room and removes its public listing", async () => {
   const created = await createGameHandler(request("host-public", { ...baseCreate, roomType: "public" }));
   const result = await leaveGameHandler(request("host-public", { gameCode: created.gameCode }));
