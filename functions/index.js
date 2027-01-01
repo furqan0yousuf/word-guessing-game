@@ -19,7 +19,7 @@ const BLOCKED_WORDS = new Set([
   "PISSED", "PISSER", "TITS", "BOOBS", "PENIS", "VAGINA", "BLOWJOB",
   "HANDJOB", "MASTURBATION", "PORNO", "PORN"
 ]);
-const CATEGORIES = new Set(["Random", "Animals", "Food", "Places", "Sports", "Movies", "Things"]);
+const CATEGORIES = new Set(["Random", "Animals", "Food", "Places", "Nature", "Sports", "Movies", "Things"]);
 const NEXT_WORD_MASTER_OPTIONS = new Set([
   "Same Word Master", "Winner becomes Word Master",
   "Host chooses Word Master", "Winner chooses Word Master"
