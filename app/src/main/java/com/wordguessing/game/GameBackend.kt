@@ -34,6 +34,18 @@ object GameBackend {
         onFailure
     )
 
+    fun submitWholeWordGuess(
+        gameCode: String,
+        guess: String,
+        onSuccess: (Map<String, Any?>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) = call(
+        "submitWholeWordGuess",
+        mapOf("gameCode" to gameCode, "guess" to guess),
+        onSuccess,
+        onFailure
+    )
+
     fun leaveGame(
         gameCode: String,
         onSuccess: (Map<String, Any?>) -> Unit,
