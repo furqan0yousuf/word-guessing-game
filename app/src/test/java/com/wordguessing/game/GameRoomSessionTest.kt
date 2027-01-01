@@ -103,4 +103,50 @@ class GameRoomSessionTest {
         )
         assertNull(GameRoomSession.fromBackendResult(result, "authenticated-user"))
     }
+
+    @Test
+    fun acceptsConsistentPublicGuestSession() {
+        val guestUid = "guest-user"
+        val hostUid = "host-user"
+        val guest = mapOf<String, Any?>(
+            "name" to "guest1", "isHost" to false, "isActive" to true, "joinedAt" to 456L
+        )
+        val host = mapOf<String, Any?>(
+            "name" to "host1", "isHost" to true, "isActive" to true, "joinedAt" to 123L
+        )
+        val result = GameBackendRoomResult(
+            gameCode = "654321",
+            room = mapOf(
+                "gameCode" to "654321", "roomType" to "public", "isPublic" to true,
+                "hostUid" to hostUid, "players" to mapOf(hostUid to host, guestUid to guest)
+            ),
+            membership = mapOf(
+                "gameCode" to "654321", "name" to "guest1", "isHost" to false,
+                "isActive" to true, "joinedAt" to 456L, "roomType" to "public"
+            )
+        )
+
+        val session = GameRoomSession.fromBackendResult(result, guestUid)
+        assertNotNull(session)
+        assertEquals(false, session?.isHost)
+        assertEquals("host-user", session?.initialRoomView?.hostUid)
+        assertEquals("guest1", session?.initialRoomView?.players?.get(guestUid)?.name)
+    }
+
+    @Test
+    fun rejectsMembershipWhenActiveStatusDiffersFromRoomRoster() {
+        val result = validResult().copy(
+            membership = validResult().membership + ("isActive" to false)
+        )
+        assertNull(GameRoomSession.fromBackendResult(result, "authenticated-user"))
+    }
+
+    @Test
+    fun rejectsSessionWhenAuthenticatedPlayerIsMissingFromRoster() {
+        val result = validResult().copy(
+            room = validResult().room + ("players" to emptyMap<String, Any?>())
+        )
+        assertNull(GameRoomSession.fromBackendResult(result, "authenticated-user"))
+    }
+
 }
