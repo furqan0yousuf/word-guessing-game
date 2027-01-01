@@ -2,6 +2,9 @@ package com.wordguessing.game
 
 import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.ValueEventListener
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.HttpsCallableResult
 
@@ -21,6 +24,32 @@ object GameBackend {
 
     fun publicListingsReference(): DatabaseReference =
         database.getReference("publicGameListings")
+
+    /**
+     * Observe the server-maintained, member-visible room projection.
+     * The returned listener can be removed by the owning Activity in onStop/onDestroy.
+     */
+    fun observeRoomView(
+        gameCode: String,
+        onUpdate: (GameRoomView?) -> Unit,
+        onCancelled: (DatabaseError) -> Unit
+    ): ValueEventListener {
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                onUpdate(GameRoomView.fromSnapshot(snapshot))
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                onCancelled(error)
+            }
+        }
+        roomViewReference(gameCode).addValueEventListener(listener)
+        return listener
+    }
+
+    fun removeRoomViewListener(gameCode: String, listener: ValueEventListener) {
+        roomViewReference(gameCode).removeEventListener(listener)
+    }
 
     private val functions: FirebaseFunctions by lazy {
         FirebaseFunctions.getInstance("us-central1")
