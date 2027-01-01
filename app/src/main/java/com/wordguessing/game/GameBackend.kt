@@ -123,6 +123,18 @@ object GameBackend {
         onFailure
     )
 
+    fun joinGame(
+        request: GameJoinRequest,
+        onSuccess: (Map<String, Any?>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) = joinGame(
+        request.gameCode,
+        request.playerName,
+        request.password,
+        onSuccess,
+        onFailure
+    )
+
     fun chooseNextWordMaster(
         gameCode: String,
         targetUid: String,
