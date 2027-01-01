@@ -343,7 +343,9 @@ test("whole-word guesses are checked against the protected answer on the server"
   );
   assert.equal(correct.outcome, "correct");
   assert.equal(correct.room.status, "roundFinished");
-  assert.equal(correct.room.roundWinnerUid, "player-b");
+  const canonicalWinner = await adminRead("backendGameRooms/" + created.gameCode);
+  assert.equal(canonicalWinner.roundWinnerUid, "player-c");
+  assert.equal(correct.room.roundWinnerUid, "player-c");
 });
 
 test("final challenge whole-word guesses advance securely and finish without a winner when all skip", async () => {
@@ -386,19 +388,19 @@ test("missed turns require the active current player and an expired server deadl
   await startGameHandler(request("host-a", { gameCode: created.gameCode }), { now: () => 1000 });
 
   await assert.rejects(
-    missedTurnHandler(request("player-b", { gameCode: created.gameCode }), { now: () => 30000 }),
+    missedTurnHandler(request("player-c", { gameCode: created.gameCode }), { now: () => 30000 }),
     error => error.code === "permission-denied"
   );
   await assert.rejects(
-    missedTurnHandler(request("host-a", { gameCode: created.gameCode }), { now: () => 5000 }),
+    missedTurnHandler(request("player-b", { gameCode: created.gameCode }), { now: () => 5000 }),
     error => error.code === "deadline-exceeded"
   );
   const missed = await missedTurnHandler(
-    request("host-a", { gameCode: created.gameCode }), { now: () => 22000 }
+    request("player-b", { gameCode: created.gameCode }), { now: () => 22000 }
   );
   assert.equal(missed.missedTurns, 1);
   assert.equal(missed.eliminated, false);
-  assert.equal(missed.room.currentPlayerUid, "player-b");
+  assert.equal(missed.room.currentPlayerUid, "player-c");
   assert.equal(missed.room.completedTurns, 1);
 });
 
@@ -417,6 +419,8 @@ test("third missed turn eliminates a player in a three-player game and advances 
   );
   assert.equal(result.missedTurns, 3);
   assert.equal(result.eliminated, true);
+  const canonical = await adminRead("backendGameRooms/" + created.gameCode);
+  assert.equal(canonical.eliminatedPlayers["host-a"], true);
   assert.equal(result.room.eliminatedPlayers["host-a"], true);
   assert.equal(result.room.currentPlayerUid, "player-b");
   assert.equal(result.room.completedTurns, 1);
@@ -424,7 +428,7 @@ test("third missed turn eliminates a player in a three-player game and advances 
 
 test("missed turn can move the game into the final challenge", async () => {
   const created = await createGameHandler(request("host-a", {
-    ...baseCreate, maxPlayers: 2, totalTurns: 1
+    ...baseCreate, maxPlayers: 2, totalTurns: 5
   }));
   await joinGameHandler(request("player-b", { gameCode: created.gameCode, playerName: "guest1", password: "correct horse" }));
   await startGameHandler(request("host-a", { gameCode: created.gameCode }), { now: () => 1000 });
@@ -435,7 +439,8 @@ test("missed turn can move the game into the final challenge", async () => {
     request("host-a", { gameCode: created.gameCode }), { now: () => 3000 }
   );
   assert.equal(result.room.phase, "final");
-  assert.equal(result.room.currentPlayerUid, "player-b");
+  assert.equal(result.room.currentPlayerUid, "host-a");
+  assert.equal(result.room.finalChallengePlayers[0], "host-a");
   assert.equal(result.room.finalChallengeIndex, 0);
   assert.equal(result.room.turnEndsAt, 23000);
 });

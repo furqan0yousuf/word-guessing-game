@@ -188,6 +188,11 @@ function buildSafeRoomView(room) {
     wordSelection: room.wordSelection, category: room.category,
     secondsPerTurn: room.secondsPerTurn, totalTurns: room.totalTurns,
     nextWordMaster: room.nextWordMaster, status: room.status,
+    roundWinnerUid: room.roundWinnerUid || "", roundWinnerName: room.roundWinnerName || "",
+    guessedLetters: room.guessedLetters || {}, scores: room.scores || {},
+    missedTurns: room.missedTurns || {}, eliminatedPlayers: room.eliminatedPlayers || {},
+    finalChallengePlayers: Array.isArray(room.finalChallengePlayers) ? room.finalChallengePlayers : [],
+    finalChallengeIndex: Number(room.finalChallengeIndex || 0),
     createdAt: room.createdAt, revision: room.revision, players
   };
 }
