@@ -179,6 +179,8 @@ test("only the current host can kick, ban, and unban room players", async () => 
   await joinGameHandler(request("player-b", {
     gameCode: created.gameCode, playerName: "guest1", password: "correct horse"
   }));
+  await adminWrite("backendGameRooms/" + created.gameCode + "/currentPlayerUid", "player-b");
+  await adminWrite("backendGameRooms/" + created.gameCode + "/wordMasterUid", "host-a");
   await assert.rejects(moderateRoomPlayerHandler(request("player-b", {
     gameCode: created.gameCode, targetUid: "host-a", action: "kick"
   })), e => e.code === "permission-denied");
@@ -191,6 +193,9 @@ test("only the current host can kick, ban, and unban room players", async () => 
   const room = await adminRead("backendGameRooms/" + created.gameCode);
   assert.equal(room.players["player-b"], undefined);
   assert.equal(room.bannedPlayers["player-b"].name, "guest1");
+  assert.equal(room.currentPlayerUid, "host-a");
+  assert.equal(room.wordMasterUid, "");
+  assert.equal(room.phase, "normal");
   assert.equal(await adminRead("gameMemberships/" + created.gameCode + "/player-b"), null);
   const notifications = await adminRead("playerNotifications/player-b");
   assert.equal(Object.values(notifications).some(item => item.type === "room_ban"), true);
