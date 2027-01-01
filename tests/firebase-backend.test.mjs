@@ -6,7 +6,7 @@ const projectId = "demo-fysi-backend";
 process.env.GCLOUD_PROJECT = projectId;
 process.env.FIREBASE_DATABASE_EMULATOR_HOST ||= "127.0.0.1:9002";
 const {
-  createGameHandler, joinGameHandler, leaveGameHandler, moderateRoomPlayerHandler, startGameHandler, submitLetterGuessHandler, cleanupBackendForTests,
+  createGameHandler, joinGameHandler, leaveGameHandler, moderateRoomPlayerHandler, startGameHandler, submitLetterGuessHandler, submitWholeWordGuessHandler, cleanupBackendForTests,
   readDatabaseForTests, writeDatabaseForTests, clearDatabaseForTests
 } = await import("../functions/index.js");
 async function adminRead(path) { return readDatabaseForTests(path); }
@@ -318,4 +318,59 @@ test("letter guess rejects invalid letters, non-members, and expired turns", asy
     submitLetterGuessHandler(request("player-b", { gameCode: created.gameCode, letter: "O" }), { now: () => 22000 }),
     error => error.code === "deadline-exceeded"
   );
+});
+
+
+test("whole-word guesses are checked against the protected answer on the server", async () => {
+  const created = await createGameHandler(request("host-a", {
+    ...baseCreate, wordSelection: "Manual Word", manualWord: "ORCHARD"
+  }));
+  await joinGameHandler(request("player-b", { gameCode: created.gameCode, playerName: "guest1", password: "correct horse" }));
+  await startGameHandler(request("host-a", { gameCode: created.gameCode }), { now: () => 1000 });
+
+  const wrong = await submitWholeWordGuessHandler(
+    request("player-b", { gameCode: created.gameCode, guess: "ORANGES" }),
+    { now: () => 2000 }
+  );
+  assert.equal(wrong.outcome, "incorrect");
+  assert.equal(wrong.room.currentPlayerUid, "host-a");
+  assert.equal("word" in wrong.room, false);
+
+  await adminWrite("backendGameRooms/" + created.gameCode + "/currentPlayerUid", "player-b");
+  const correct = await submitWholeWordGuessHandler(
+    request("player-b", { gameCode: created.gameCode, guess: "orchard" }),
+    { now: () => 3000 }
+  );
+  assert.equal(correct.outcome, "correct");
+  assert.equal(correct.room.status, "roundFinished");
+  assert.equal(correct.room.roundWinnerUid, "player-b");
+});
+
+test("final challenge whole-word guesses advance securely and finish without a winner when all skip", async () => {
+  const created = await createGameHandler(request("host-a", {
+    ...baseCreate, maxPlayers: 3, wordSelection: "Manual Word", manualWord: "ORCHARD"
+  }));
+  await joinGameHandler(request("player-b", { gameCode: created.gameCode, playerName: "guest1", password: "correct horse" }));
+  await joinGameHandler(request("player-c", { gameCode: created.gameCode, playerName: "guest2", password: "correct horse" }));
+  await startGameHandler(request("host-a", { gameCode: created.gameCode }), { now: () => 1000 });
+  await adminWrite("backendGameRooms/" + created.gameCode, {
+    ...(await adminRead("backendGameRooms/" + created.gameCode)),
+    phase: "final", currentPlayerUid: "player-b",
+    finalChallengePlayers: ["player-b", "player-c"], finalChallengeIndex: 0,
+    turnEndsAt: 21000
+  });
+
+  const skipped = await submitWholeWordGuessHandler(
+    request("player-b", { gameCode: created.gameCode, guess: "" }),
+    { now: () => 5000 }
+  );
+  assert.equal(skipped.room.currentPlayerUid, "player-c");
+  assert.equal(skipped.room.finalChallengeIndex, 1);
+
+  const finished = await submitWholeWordGuessHandler(
+    request("player-c", { gameCode: created.gameCode, guess: "" }),
+    { now: () => 6000 }
+  );
+  assert.equal(finished.room.status, "roundFinished");
+  assert.equal(finished.room.roundWinnerUid, "");
 });
