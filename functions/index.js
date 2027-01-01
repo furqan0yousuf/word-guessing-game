@@ -519,13 +519,46 @@ export async function moderateRoomPlayerHandler(request, dependencies = {}) {
     const target = draft.players?.[targetUid];
     if (!target) { reject("target-missing"); return false; }
     targetName = String(target.name || "Player");
+    const originalOrder = orderedRoomPlayers(draft).map(([playerUid]) => playerUid);
+    const wasWordMaster = draft.wordMasterUid === targetUid;
+    const wasCurrentPlayer = draft.currentPlayerUid === targetUid;
     if (action === "ban") {
       draft.bannedPlayers ||= {};
       draft.bannedPlayers[targetUid] = {
-        bannedAt: Date.now(), name: String(target.name || "Former player")
+        bannedAt: Date.now(), name: targetName
       };
     }
     delete draft.players[targetUid];
+
+    const remaining = orderedRoomPlayers(draft).map(([playerUid]) => playerUid);
+    const activeRemaining = remaining.filter(playerUid => draft.players[playerUid].isActive === true);
+    if (wasWordMaster) draft.wordMasterUid = activeRemaining[0] || "";
+    if (wasCurrentPlayer) {
+      const eligible = activeRemaining.filter(playerUid =>
+        playerUid !== draft.wordMasterUid && draft.eliminatedPlayers?.[playerUid] !== true
+      );
+      let next = eligible[0] || activeRemaining[0] || "";
+      const oldIndex = originalOrder.indexOf(targetUid);
+      if (oldIndex >= 0) {
+        for (let step = 1; step <= originalOrder.length; step++) {
+          const candidate = originalOrder[(oldIndex + step) % originalOrder.length];
+          if (eligible.includes(candidate)) { next = candidate; break; }
+        }
+      }
+      draft.currentPlayerUid = next;
+      draft.turnEndsAt = next && Number(draft.secondsPerTurn || 0) > 0
+        ? Date.now() + Number(draft.secondsPerTurn) * 1000 : 0;
+    }
+    if (activeRemaining.length === 1) {
+      draft.currentPlayerUid = activeRemaining[0];
+      draft.wordMasterUid = "";
+      draft.phase = "normal";
+      draft.turnEndsAt = Number(draft.secondsPerTurn || 0) > 0
+        ? Date.now() + Number(draft.secondsPerTurn) * 1000 : 0;
+    } else if (!activeRemaining.length) {
+      draft.currentPlayerUid = "";
+      draft.turnEndsAt = 0;
+    }
     return true;
   });
 
