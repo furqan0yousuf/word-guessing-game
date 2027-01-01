@@ -1,6 +1,7 @@
 package com.wordguessing.game
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -98,5 +99,59 @@ class GameRoomViewTest {
         assertTrue(room!!.javaClass.declaredFields.none {
             it.name in setOf("secretWord", "manualWord", "password")
         })
+    }
+
+    @Test
+    fun separatesActiveAndWaitingPlayersInJoinOrder() {
+        val values = safeRoomMap() + (
+            "players" to mapOf(
+                "host-uid" to mapOf(
+                    "name" to "host", "isHost" to true, "isActive" to true, "joinedAt" to 123L
+                ),
+                "guest-uid" to mapOf(
+                    "name" to "guest", "isHost" to false, "isActive" to false, "joinedAt" to 124L
+                ),
+                "late-uid" to mapOf(
+                    "name" to "late", "isHost" to false, "isActive" to true, "joinedAt" to 125L
+                )
+            )
+        )
+        val room = GameRoomView.fromMap(values)!!
+
+        assertEquals(listOf("host-uid", "guest-uid", "late-uid"), room.orderedPlayers.map { it.uid })
+        assertEquals(listOf("host-uid", "late-uid"), room.activePlayers.map { it.uid })
+        assertEquals(listOf("guest-uid"), room.waitingPlayers.map { it.uid })
+        assertTrue(room.containsPlayer("guest-uid"))
+        assertFalse(room.containsPlayer("missing-uid"))
+    }
+
+    @Test
+    fun onlyCurrentHostCanSeeStartEligibilityHint() {
+        val waitingRoom = GameRoomView.fromMap(safeRoomMap() + ("status" to "waiting"))!!
+
+        assertTrue(waitingRoom.isCurrentHost("host-uid"))
+        assertFalse(waitingRoom.isCurrentHost("guest-uid"))
+        assertTrue(waitingRoom.canCurrentHostStart("host-uid"))
+        assertFalse(waitingRoom.canCurrentHostStart("guest-uid"))
+        assertFalse(waitingRoom.canCurrentHostStart("unknown-uid"))
+    }
+
+    @Test
+    fun startEligibilityRequiresTwoActivePlayersAndWaitingStatus() {
+        val oneActivePlayer = safeRoomMap() + (
+            "players" to mapOf(
+                "host-uid" to mapOf(
+                    "name" to "host", "isHost" to true, "isActive" to true, "joinedAt" to 123L
+                ),
+                "guest-uid" to mapOf(
+                    "name" to "guest", "isHost" to false, "isActive" to false, "joinedAt" to 124L
+                )
+            )
+        )
+        val oneActiveRoom = GameRoomView.fromMap(oneActivePlayer + ("status" to "waiting"))!!
+        val playingRoom = GameRoomView.fromMap(safeRoomMap())!!
+
+        assertFalse(oneActiveRoom.canCurrentHostStart("host-uid"))
+        assertFalse(playingRoom.canCurrentHostStart("host-uid"))
     }
 }
