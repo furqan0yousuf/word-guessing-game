@@ -25,6 +25,7 @@ const NEXT_WORD_MASTER_OPTIONS = new Set([
   "Host chooses Word Master", "Winner chooses Word Master"
 ]);
 let dictionaryPromise;
+let approvedWordBankPromise;
 
 function getDatabase() {
   const projectId = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT || "demo-fysi-backend";
@@ -67,6 +68,15 @@ function isAllowedWord(value) {
 
 function isValidPlayerName(value) {
   return typeof value === "string" && /^[a-z0-9]{1,7}$/.test(value) && isAllowedWord(value);
+}
+
+
+async function getApprovedWordBank() {
+  if (!approvedWordBankPromise) {
+    approvedWordBankPromise = readFile(new URL("./data/word_bank.json", import.meta.url), "utf8")
+      .then(contents => JSON.parse(contents));
+  }
+  return approvedWordBankPromise;
 }
 
 async function getDictionary() {
@@ -168,6 +178,10 @@ function buildSafeRoomView(room) {
   }
   return {
     gameCode: room.gameCode, hostUid: room.hostUid, hostName: room.hostName,
+    wordMasterUid: room.wordMasterUid || "", currentPlayerUid: room.currentPlayerUid || "",
+    roundNumber: Number(room.roundNumber || 0), phase: room.phase || "normal",
+    turnEndsAt: Number(room.turnEndsAt || 0), completedTurns: Number(room.completedTurns || 0),
+    actualCategory: room.actualCategory || room.category,
     roomType: room.roomType, isPublic: room.isPublic,
     maxPlayers: room.maxPlayers, roomCapacity: room.roomCapacity,
     currentPlayers: playerCount(room), waitingPlayerGuesses: room.waitingPlayerGuesses,
@@ -580,6 +594,107 @@ export async function moderateRoomPlayerHandler(request, dependencies = {}) {
   return { gameCode, action, targetUid, targetName };
 }
 
+
+export async function startGameHandler(request, dependencies = {}) {
+  const uid = requireAuth(request);
+  const db = dependencies.database || getDatabase();
+  const now = dependencies.now || Date.now;
+  const data = request.data || {};
+  const gameCode = data.gameCode;
+  if (typeof gameCode !== "string" || !/^\\d{6}$/.test(gameCode)) {
+    fail("invalid-argument", "Game code must contain exactly 6 digits.");
+  }
+
+  const initial = await db.ref("backendGameRooms/" + gameCode).get();
+  if (!initial.exists()) fail("not-found", "Game not found.");
+  const initialRoom = initial.val();
+  if (initialRoom.hostUid !== uid || initialRoom.players?.[uid]?.isHost !== true) {
+    fail("permission-denied", "Only the current host can start this game.");
+  }
+  if (initialRoom.status !== "waiting") fail("failed-precondition", "This game has already started or is closed.");
+
+  const activePlayers = orderedRoomPlayers(initialRoom)
+    .filter(([playerUid, player]) => player.isActive === true)
+    .map(([playerUid]) => playerUid);
+  if (activePlayers.length < 2) fail("failed-precondition", "At least 2 active players are required to start.");
+
+  let secretWord = "";
+  let actualCategory = initialRoom.category || "Random";
+  let wordMasterUid = "";
+  let currentPlayerUid = activePlayers[0];
+
+  if (initialRoom.wordSelection === "Manual Word") {
+    if (initialRoom.roomType !== "private" || typeof initialRoom.manualWord !== "string" ||
+        !(await isValidManualWord(initialRoom.manualWord))) {
+      fail("failed-precondition", "The manual word is no longer valid. Please recreate the room.");
+    }
+    secretWord = initialRoom.manualWord.trim().toUpperCase();
+    wordMasterUid = uid;
+    currentPlayerUid = activePlayers.find(playerUid => playerUid !== uid) || "";
+    if (!currentPlayerUid) fail("failed-precondition", "At least 2 active players are required.");
+  } else {
+    const bank = await getApprovedWordBank();
+    let categories = Object.keys(bank);
+    if (actualCategory !== "Random") categories = categories.filter(category => category === actualCategory);
+    const pool = categories.flatMap(category =>
+      (bank[category] || []).filter(word => isAllowedWord(word)).map(word => ({ word, category }))
+    );
+    if (!pool.length) fail("failed-precondition", "No approved words are available for this category.");
+    const selected = pool[randomInt(pool.length)];
+    secretWord = selected.word;
+    actualCategory = selected.category;
+  }
+
+  const timestamp = now();
+  const scores = Object.fromEntries(activePlayers.map(playerUid => [playerUid, 0]));
+  const missedTurns = Object.fromEntries(activePlayers.map(playerUid => [playerUid, 0]));
+  const secretRef = db.ref("gameSecrets/" + gameCode + "/" + (wordMasterUid || uid));
+  await secretRef.set({
+    word: secretWord, category: actualCategory, roundNumber: 1,
+    authorizedWordMasterUid: wordMasterUid, createdAt: timestamp
+  });
+
+  let abortReason = "";
+  const transaction = await db.ref("backendGameRooms/" + gameCode).transaction(current => {
+    const room = current || initialRoom;
+    if (!room || room.status !== "waiting") { abortReason = "already-started"; return; }
+    if (room.hostUid !== uid || room.players?.[uid]?.isHost !== true) { abortReason = "not-host"; return; }
+    const currentActive = orderedRoomPlayers(room)
+      .filter(([playerUid, player]) => player.isActive === true).map(([playerUid]) => playerUid);
+    if (currentActive.length < 2) { abortReason = "too-few-players"; return; }
+    // Membership may have changed since the preflight read. Recompute all initial state
+    // from the transaction's latest roster to avoid starting with departed players.
+    const latestWordMaster = room.wordSelection === "Manual Word" ? uid : "";
+    const latestCurrent = room.wordSelection === "Manual Word"
+      ? currentActive.find(playerUid => playerUid !== uid) || ""
+      : currentActive[0];
+    if (!latestCurrent) { abortReason = "too-few-players"; return; }
+    return {
+      ...room, status: "playing", roundNumber: 1, phase: "normal",
+      wordMasterUid: latestWordMaster, currentPlayerUid: latestCurrent,
+      turnEndsAt: Number(room.secondsPerTurn || 0) > 0 ? timestamp + Number(room.secondsPerTurn) * 1000 : 0,
+      completedTurns: 0, roundWinnerUid: "", roundWinnerName: "",
+      actualCategory, guessedLetters: {}, scores: Object.fromEntries(currentActive.map(id => [id, 0])),
+      missedTurns: Object.fromEntries(currentActive.map(id => [id, 0])),
+      eliminatedPlayers: {}, finalChallengePlayers: [], finalChallengeIndex: 0,
+      revision: Number(room.revision || 0) + 1
+    };
+  }, undefined, false);
+
+  if (!transaction.committed) {
+    await secretRef.remove();
+    if (abortReason === "not-host") fail("permission-denied", "Only the current host can start this game.");
+    if (abortReason === "too-few-players") fail("failed-precondition", "At least 2 active players are required to start.");
+    fail("failed-precondition", "This game has already started or is closed.");
+  }
+
+  const room = transaction.snapshot.val();
+  // Keep the answer in a separate server-only node, never in the shared room view.
+  await syncRoomProjections(db, room);
+  await db.ref("publicGameListings/" + gameCode).remove();
+  return { gameCode, status: room.status, roundNumber: room.roundNumber, currentPlayerUid: room.currentPlayerUid, wordMasterUid: room.wordMasterUid || "", actualCategory: room.actualCategory };
+}
+
 export const createGame = onCall(
   { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
   createGameHandler
@@ -592,7 +707,7 @@ export const leaveGame = onCall(
   { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
   leaveGameHandler
 );
-export const moderateRoomPlayer = onCall(
+export const startGame = onCall(\n  { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },\n  startGameHandler\n);\nexport const moderateRoomPlayer = onCall(
   { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
   moderateRoomPlayerHandler
 );
