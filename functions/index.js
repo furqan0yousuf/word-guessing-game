@@ -438,7 +438,7 @@ export async function leaveGameHandler(request, dependencies = {}) {
   const db = dependencies.database || getDatabase();
   const data = request.data || {};
   const gameCode = data.gameCode;
-  if (typeof gameCode !== "string" || !/^\\d{6}$/.test(gameCode)) {
+  if (typeof gameCode !== "string" || !/^\d{6}$/.test(gameCode)) {
     fail("invalid-argument", "Game code must contain exactly 6 digits.");
   }
 
@@ -518,7 +518,7 @@ export async function moderateRoomPlayerHandler(request, dependencies = {}) {
   const gameCode = data.gameCode;
   const targetUid = data.targetUid;
   const action = data.action;
-  if (typeof gameCode !== "string" || !/^\\d{6}$/.test(gameCode)) fail("invalid-argument", "Game code must contain exactly 6 digits.");
+  if (typeof gameCode !== "string" || !/^\d{6}$/.test(gameCode)) fail("invalid-argument", "Game code must contain exactly 6 digits.");
   if (typeof targetUid !== "string" || !targetUid || targetUid.length > 128 || targetUid === uid) {
     fail("invalid-argument", "Choose another player to manage.");
   }
@@ -563,7 +563,7 @@ export async function moderateRoomPlayerHandler(request, dependencies = {}) {
     });
   }
   await syncRoomProjections(db, room);
-  return { gameCode, action, targetUid, targetName: room.bannedPlayers?.[targetUid]?.name || "Player" };
+  return { gameCode, action, targetUid, targetName };
 }
 
 export const createGame = onCall(
