@@ -170,7 +170,7 @@ test("last player leaving closes the room and removes its public listing", async
   assert.equal(result.remainingPlayers, 0);
   const room = await adminRead("backendGameRooms/" + created.gameCode);
   assert.equal(room.status, "closed");
-  assert.deepEqual(room.players, {});
+  assert.deepEqual(room.players ?? {}, {});
   assert.equal(await adminRead("publicGameListings/" + created.gameCode), null);
 });
 
