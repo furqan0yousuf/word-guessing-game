@@ -62,6 +62,29 @@ data class GameRoomView(
     val players: Map<String, GameRoomPlayer>,
     val bannedPlayers: Map<String, GameRoomBannedPlayer>
 ) {
+    /** Stable join order for rendering the room roster. */
+    val orderedPlayers: List<GameRoomPlayer>
+        get() = players.values.sortedBy { it.joinedAt }
+
+    val activePlayers: List<GameRoomPlayer>
+        get() = orderedPlayers.filter { it.isActive }
+
+    val waitingPlayers: List<GameRoomPlayer>
+        get() = orderedPlayers.filterNot { it.isActive }
+
+    fun containsPlayer(uid: String): Boolean = uid.isNotBlank() && players.containsKey(uid)
+
+    /**
+     * UI hint only. The callable backend independently verifies host authority
+     * before every start or moderation operation.
+     */
+    fun isCurrentHost(uid: String): Boolean =
+        uid.isNotBlank() && hostUid == uid && players[uid]?.isHost == true
+
+    /** UI hint only; startGame performs the authoritative server-side check. */
+    fun canCurrentHostStart(uid: String): Boolean =
+        status == "waiting" && isCurrentHost(uid) && activePlayers.size >= 2
+
     companion object {
         fun fromSnapshot(snapshot: DataSnapshot): GameRoomView? {
             if (!snapshot.exists()) return null
