@@ -35,6 +35,7 @@ before(async () => {
     });
     await set(ref(db, "gameRoomViews/123456"), {
       status: "playing",
+      roundNumber: 1,
       hostName: "playera",
       wordMasterUid: "player-a",
       settings: { maxPlayers: 2, roomCapacity: 4 },
@@ -117,6 +118,14 @@ test("presence: a player can update only their own narrow presence record", asyn
   }));
 });
 
+
+test("secret access is revoked when the room advances to another round", async () => {
+  const master = testEnv.authenticatedContext("player-a").database();
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await set(ref(context.database(), "gameRoomViews/123456/roundNumber"), 2);
+  });
+  await assertFails(get(ref(master, "gameSecrets/123456/1")));
+});
 
 test("secret access is revoked when the room view changes its word master", async () => {
   const master = testEnv.authenticatedContext("player-a").database();
