@@ -189,6 +189,8 @@ function buildSafeRoomView(room) {
     secondsPerTurn: room.secondsPerTurn, totalTurns: room.totalTurns,
     nextWordMaster: room.nextWordMaster, status: room.status,
     roundWinnerUid: room.roundWinnerUid || "", roundWinnerName: room.roundWinnerName || "",
+    wordPattern: room.wordPattern || "",
+    pendingNextWordMasterUid: room.pendingNextWordMasterUid || "",
     guessedLetters: room.guessedLetters || {}, scores: room.scores || {},
     missedTurns: room.missedTurns || {}, eliminatedPlayers: room.eliminatedPlayers || {},
     finalChallengePlayers: Array.isArray(room.finalChallengePlayers) ? room.finalChallengePlayers : [],
@@ -683,6 +685,7 @@ export async function startGameHandler(request, dependencies = {}) {
     return {
       ...room, status: "playing", roundNumber: 1, phase: "normal",
       wordMasterUid: latestWordMaster, currentPlayerUid: latestCurrent,
+      wordPattern: secretWord.replace(/[A-Z]/g, "_"), pendingNextWordMasterUid: "",
       turnEndsAt: Number(room.secondsPerTurn || 0) > 0 ? timestamp + Number(room.secondsPerTurn) * 1000 : 0,
       completedTurns: 0, roundWinnerUid: "", roundWinnerName: "",
       actualCategory, guessedLetters: {}, scores: Object.fromEntries(currentActive.map(id => [id, 0])),
@@ -1056,6 +1059,196 @@ export async function missedTurnHandler(request, dependencies = {}) {
   };
 }
 
+
+export async function chooseNextWordMasterHandler(request, dependencies = {}) {
+  const uid = requireAuth(request);
+  const db = dependencies.database || getDatabase();
+  const data = request.data || {};
+  const gameCode = data.gameCode;
+  const targetUid = data.targetUid;
+  if (typeof gameCode !== "string" || !/^\\d{6}$/.test(gameCode)) {
+    fail("invalid-argument", "Game code must contain exactly 6 digits.");
+  }
+  if (typeof targetUid !== "string" || !targetUid || targetUid.length > 128) {
+    fail("invalid-argument", "Choose a valid next Word Master.");
+  }
+
+  const room = await transactCanonicalRoom(db, gameCode, (draft, reject) => {
+    if (draft.status !== "roundFinished" || draft.nextWordMaster !== "Winner chooses Word Master") {
+      reject("not-playing"); return false;
+    }
+    if (draft.roundWinnerUid !== uid || !draft.players?.[uid]?.isActive) {
+      reject("not-turn"); return false;
+    }
+    const target = draft.players?.[targetUid];
+    if (!target || target.isActive !== true || draft.eliminatedPlayers?.[targetUid] === true) {
+      reject("target-missing"); return false;
+    }
+    draft.pendingNextWordMasterUid = targetUid;
+    return true;
+  });
+  await syncRoomProjections(db, room);
+  return { gameCode, targetUid, room: buildSafeRoomView(room) };
+}
+
+export async function startNextRoundHandler(request, dependencies = {}) {
+  const uid = requireAuth(request);
+  const db = dependencies.database || getDatabase();
+  const now = dependencies.now || Date.now;
+  const data = request.data || {};
+  const gameCode = data.gameCode;
+  if (typeof gameCode !== "string" || !/^\\d{6}$/.test(gameCode)) {
+    fail("invalid-argument", "Game code must contain exactly 6 digits.");
+  }
+
+  const initialSnapshot = await db.ref("backendGameRooms/" + gameCode).get();
+  if (!initialSnapshot.exists()) fail("not-found", "Game not found.");
+  const initial = initialSnapshot.val();
+  if (initial.status !== "roundFinished") {
+    fail("failed-precondition", "The current round has not finished.");
+  }
+
+  const activePlayers = orderedRoomPlayers(initial)
+    .filter(([, player]) => player.isActive === true)
+    .map(([playerUid]) => playerUid);
+  const eligiblePlayers = activePlayers.filter(playerUid =>
+    initial.eliminatedPlayers?.[playerUid] !== true
+  );
+  const eligible = eligiblePlayers.length ? eligiblePlayers : activePlayers;
+  if (!eligible.length) fail("failed-precondition", "No active players are available for the next round.");
+
+  let secretWord = "";
+  let actualCategory = initial.category || "Random";
+  let wordMasterUid = "";
+  let currentPlayerUid = "";
+
+  if (initial.wordSelection === "Random Word") {
+    if (!activePlayers.includes(uid)) fail("permission-denied", "Only a current room player can start the next round.");
+    const bank = await getApprovedWordBank();
+    let categories = Object.keys(bank);
+    if (actualCategory !== "Random") categories = categories.filter(category => category === actualCategory);
+    const pool = categories.flatMap(category =>
+      (bank[category] || []).filter(word => isAllowedWord(word)).map(word => ({ word, category }))
+    );
+    if (!pool.length) fail("failed-precondition", "No approved words are available for this category.");
+    const selected = pool[randomInt(pool.length)];
+    secretWord = selected.word;
+    actualCategory = selected.category;
+    currentPlayerUid = eligible[0];
+  } else if (initial.wordSelection === "Manual Word") {
+    if (eligible.length < 2) fail("failed-precondition", "At least two eligible players are required for a manual-word round.");
+    const mode = String(initial.nextWordMaster || "");
+    if (mode === "Same Word Master") {
+      wordMasterUid = eligible.includes(initial.wordMasterUid) ? initial.wordMasterUid : eligible[0];
+    } else if (mode === "Winner becomes Word Master") {
+      wordMasterUid = eligible.includes(initial.roundWinnerUid) ? initial.roundWinnerUid : eligible[0];
+    } else if (mode === "Host chooses Word Master") {
+      wordMasterUid = eligible.includes(initial.hostUid) ? initial.hostUid : eligible[0];
+    } else if (mode === "Winner chooses Word Master") {
+      wordMasterUid = String(initial.pendingNextWordMasterUid || "");
+      if (!eligible.includes(wordMasterUid)) {
+        fail("failed-precondition", "The round winner must choose the next Word Master first.");
+      }
+    } else {
+      fail("failed-precondition", "This room has an unsupported next Word Master setting.");
+    }
+    if (uid !== wordMasterUid) {
+      fail("permission-denied", "Only the selected next Word Master can submit the new word.");
+    }
+    const manualWord = typeof data.manualWord === "string" ? data.manualWord.trim().toUpperCase() : "";
+    if (!(await isValidManualWord(manualWord))) {
+      fail("invalid-argument", "Choose an appropriate, correctly spelled English word.");
+    }
+    secretWord = manualWord;
+    currentPlayerUid = eligible.find(playerUid => playerUid !== wordMasterUid) || "";
+    if (!currentPlayerUid) fail("failed-precondition", "No active player is available to guess the new word.");
+  } else {
+    fail("failed-precondition", "This room has an unsupported word-selection setting.");
+  }
+
+  const oldRoundNumber = Number(initial.roundNumber || 0);
+  const nextRoundNumber = oldRoundNumber + 1;
+  const timestamp = now();
+  const secretRef = db.ref("gameSecrets/" + gameCode + "/" + nextRoundNumber);
+  const secretTransaction = await secretRef.transaction(current => current === null ? {
+    word: secretWord, category: actualCategory, roundNumber: nextRoundNumber,
+    authorizedWordMasterUid: wordMasterUid, createdAt: timestamp
+  } : undefined, undefined, false);
+  if (!secretTransaction.committed) {
+    fail("already-exists", "The next round has already been prepared. Please refresh the game.");
+  }
+
+  let room;
+  try {
+    room = await transactCanonicalRoom(db, gameCode, (draft, reject) => {
+      if (draft.status !== "roundFinished") { reject("not-playing"); return false; }
+      if (Number(draft.roundNumber || 0) !== oldRoundNumber) { reject("round-changed"); return false; }
+      if (!draft.players?.[uid] || draft.players[uid].isActive !== true) {
+        reject("not-member"); return false;
+      }
+
+      const currentActive = orderedRoomPlayers(draft)
+        .filter(([, player]) => player.isActive === true)
+        .map(([playerUid]) => playerUid);
+      const currentEligible = currentActive.filter(playerUid =>
+        draft.eliminatedPlayers?.[playerUid] !== true
+      );
+      const latestEligible = currentEligible.length ? currentEligible : currentActive;
+      if (draft.wordSelection === "Random Word") {
+        if (!currentActive.includes(uid)) { reject("not-member"); return false; }
+        if (!latestEligible.includes(currentPlayerUid)) { reject("round-changed"); return false; }
+      } else {
+        let expectedMaster = "";
+        const mode = String(draft.nextWordMaster || "");
+        if (mode === "Same Word Master") {
+          expectedMaster = latestEligible.includes(draft.wordMasterUid) ? draft.wordMasterUid : latestEligible[0];
+        } else if (mode === "Winner becomes Word Master") {
+          expectedMaster = latestEligible.includes(draft.roundWinnerUid) ? draft.roundWinnerUid : latestEligible[0];
+        } else if (mode === "Host chooses Word Master") {
+          expectedMaster = latestEligible.includes(draft.hostUid) ? draft.hostUid : latestEligible[0];
+        } else if (mode === "Winner chooses Word Master") {
+          expectedMaster = String(draft.pendingNextWordMasterUid || "");
+        }
+        if (expectedMaster !== wordMasterUid || uid !== expectedMaster) {
+          reject("not-turn"); return false;
+        }
+        if (!latestEligible.includes(currentPlayerUid)) { reject("round-changed"); return false; }
+      }
+
+      draft.status = "playing";
+      draft.roundNumber = nextRoundNumber;
+      draft.phase = "normal";
+      draft.wordMasterUid = wordMasterUid;
+      draft.currentPlayerUid = currentPlayerUid;
+      draft.wordPattern = secretWord.replace(/[A-Z]/g, "_");
+      draft.pendingNextWordMasterUid = "";
+      draft.actualCategory = actualCategory;
+      draft.completedTurns = 0;
+      draft.roundWinnerUid = "";
+      draft.roundWinnerName = "";
+      draft.turnEndsAt = Number(draft.secondsPerTurn || 0) > 0
+        ? timestamp + Number(draft.secondsPerTurn) * 1000 : 0;
+      draft.guessedLetters = {};
+      draft.missedTurns = Object.fromEntries(currentActive.map(playerUid => [playerUid, 0]));
+      draft.eliminatedPlayers = {};
+      draft.finalChallengePlayers = [];
+      draft.finalChallengeIndex = 0;
+      return true;
+    });
+  } catch (error) {
+    await secretRef.remove();
+    throw error;
+  }
+
+  await syncRoomProjections(db, room);
+  await db.ref("publicGameListings/" + gameCode).remove();
+  return {
+    gameCode, status: room.status, roundNumber: room.roundNumber,
+    wordMasterUid: room.wordMasterUid || "", currentPlayerUid: room.currentPlayerUid,
+    actualCategory: room.actualCategory, room: buildSafeRoomView(room)
+  };
+}
+
 export const createGame = onCall(
   { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
   createGameHandler
@@ -1079,6 +1272,14 @@ export const submitWholeWordGuess = onCall(
 export const missedTurn = onCall(
   { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
   missedTurnHandler
+);
+export const chooseNextWordMaster = onCall(
+  { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
+  chooseNextWordMasterHandler
+);
+export const startNextRound = onCall(
+  { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
+  startNextRoundHandler
 );
 export const submitLetterGuess = onCall(
   { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },

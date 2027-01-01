@@ -35,6 +35,29 @@ object GameBackend {
         onFailure
     )
 
+    fun chooseNextWordMaster(
+        gameCode: String,
+        targetUid: String,
+        onSuccess: (Map<String, Any?>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) = call(
+        "chooseNextWordMaster",
+        mapOf("gameCode" to gameCode, "targetUid" to targetUid),
+        onSuccess,
+        onFailure
+    )
+
+    fun startNextRound(
+        gameCode: String,
+        manualWord: String? = null,
+        onSuccess: (Map<String, Any?>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        val data = mutableMapOf<String, Any?>("gameCode" to gameCode)
+        if (manualWord != null) data["manualWord"] = manualWord
+        call("startNextRound", data, onSuccess, onFailure)
+    }
+
     fun startGame(
         gameCode: String,
         onSuccess: (Map<String, Any?>) -> Unit,

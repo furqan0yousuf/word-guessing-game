@@ -6,7 +6,7 @@ const projectId = "demo-fysi-backend";
 process.env.GCLOUD_PROJECT = projectId;
 process.env.FIREBASE_DATABASE_EMULATOR_HOST ||= "127.0.0.1:9002";
 const {
-  createGameHandler, joinGameHandler, leaveGameHandler, moderateRoomPlayerHandler, startGameHandler, submitLetterGuessHandler, submitWholeWordGuessHandler, missedTurnHandler, cleanupBackendForTests,
+  createGameHandler, joinGameHandler, leaveGameHandler, moderateRoomPlayerHandler, startGameHandler, submitLetterGuessHandler, submitWholeWordGuessHandler, missedTurnHandler, chooseNextWordMasterHandler, startNextRoundHandler, cleanupBackendForTests,
   readDatabaseForTests, writeDatabaseForTests, clearDatabaseForTests
 } = await import("../functions/index.js");
 async function adminRead(path) { return readDatabaseForTests(path); }
@@ -378,6 +378,89 @@ test("final challenge whole-word guesses advance securely and finish without a w
   assert.equal(finishedCanonical.roundWinnerUid, "");
 });
 
+
+
+test("random next round is selected by the server and publishes only a masked word pattern", async () => {
+  const created = await createGameHandler(request("host-a", baseCreate));
+  await joinGameHandler(request("player-b", { gameCode: created.gameCode, playerName: "guest1", password: "correct horse" }));
+  await startGameHandler(request("host-a", { gameCode: created.gameCode }), { now: () => 1000 });
+  await adminWrite("backendGameRooms/" + created.gameCode + "/status", "roundFinished");
+  await adminWrite("backendGameRooms/" + created.gameCode + "/roundWinnerUid", "player-b");
+  await adminWrite("backendGameRooms/" + created.gameCode + "/turnEndsAt", 0);
+
+  const result = await startNextRoundHandler(
+    request("player-b", { gameCode: created.gameCode }), { now: () => 5000 }
+  );
+  assert.equal(result.status, "playing");
+  assert.equal(result.roundNumber, 2);
+  assert.equal(result.room.wordMasterUid, "");
+  assert.match(result.room.wordPattern, /^[_ ]+$/);
+  assert.equal("secretWord" in result.room, false);
+  const secret = await adminRead("gameSecrets/" + created.gameCode + "/2");
+  assert.equal(secret.roundNumber, 2);
+  assert.equal(secret.authorizedWordMasterUid, "");
+});
+
+test("manual next round enforces the configured Word Master and protects the new answer", async () => {
+  const created = await createGameHandler(request("host-a", {
+    ...baseCreate, wordSelection: "Manual Word", manualWord: "ORCHARD",
+    nextWordMaster: "Same Word Master"
+  }));
+  await joinGameHandler(request("player-b", { gameCode: created.gameCode, playerName: "guest1", password: "correct horse" }));
+  await startGameHandler(request("host-a", { gameCode: created.gameCode }), { now: () => 1000 });
+  await adminWrite("backendGameRooms/" + created.gameCode + "/status", "roundFinished");
+  await adminWrite("backendGameRooms/" + created.gameCode + "/roundWinnerUid", "player-b");
+  await adminWrite("backendGameRooms/" + created.gameCode + "/turnEndsAt", 0);
+
+  await assert.rejects(
+    startNextRoundHandler(request("player-b", { gameCode: created.gameCode, manualWord: "GARDEN" }), { now: () => 5000 }),
+    error => error.code === "permission-denied"
+  );
+  const result = await startNextRoundHandler(
+    request("host-a", { gameCode: created.gameCode, manualWord: "GARDEN" }), { now: () => 5000 }
+  );
+  assert.equal(result.roundNumber, 2);
+  assert.equal(result.room.wordMasterUid, "host-a");
+  assert.equal(result.room.currentPlayerUid, "player-b");
+  assert.equal(result.room.wordPattern, "______");
+  assert.equal("secretWord" in result.room, false);
+  const secret = await adminRead("gameSecrets/" + created.gameCode + "/2");
+  assert.equal(secret.word, "GARDEN");
+  assert.equal(secret.authorizedWordMasterUid, "host-a");
+});
+
+test("winner-selected Word Master is authorized through a separate server-side choice", async () => {
+  const created = await createGameHandler(request("host-a", {
+    ...baseCreate, maxPlayers: 3, wordSelection: "Manual Word", manualWord: "ORCHARD",
+    nextWordMaster: "Winner chooses Word Master"
+  }));
+  await joinGameHandler(request("player-b", { gameCode: created.gameCode, playerName: "guest1", password: "correct horse" }));
+  await joinGameHandler(request("player-c", { gameCode: created.gameCode, playerName: "guest2", password: "correct horse" }));
+  await startGameHandler(request("host-a", { gameCode: created.gameCode }), { now: () => 1000 });
+  await adminWrite("backendGameRooms/" + created.gameCode + "/status", "roundFinished");
+  await adminWrite("backendGameRooms/" + created.gameCode + "/roundWinnerUid", "player-b");
+  await adminWrite("backendGameRooms/" + created.gameCode + "/turnEndsAt", 0);
+
+  await assert.rejects(
+    chooseNextWordMasterHandler(request("host-a", { gameCode: created.gameCode, targetUid: "player-c" })),
+    error => error.code === "permission-denied"
+  );
+  const choice = await chooseNextWordMasterHandler(
+    request("player-b", { gameCode: created.gameCode, targetUid: "player-c" })
+  );
+  assert.equal(choice.room.pendingNextWordMasterUid, "player-c");
+
+  const result = await startNextRoundHandler(
+    request("player-c", { gameCode: created.gameCode, manualWord: "GARDEN" }),
+    { now: () => 5000 }
+  );
+  assert.equal(result.roundNumber, 2);
+  assert.equal(result.room.wordMasterUid, "player-c");
+  assert.equal(result.room.currentPlayerUid, "host-a");
+  assert.equal(result.room.pendingNextWordMasterUid, "");
+  const secret = await adminRead("gameSecrets/" + created.gameCode + "/2");
+  assert.equal(secret.authorizedWordMasterUid, "player-c");
+});
 
 test("missed turns require the active current player and an expired server deadline", async () => {
   const created = await createGameHandler(request("host-a", {
