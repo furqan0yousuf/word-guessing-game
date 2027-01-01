@@ -34,6 +34,13 @@ data class GameCreateRequest(
     val password: String
 )
 
+/** Validated identity and access details sent to the trusted joinGame callable. */
+data class GameJoinRequest(
+    val gameCode: String,
+    val playerName: String,
+    val password: String
+)
+
 object GameBackend {
 
     private val database: FirebaseDatabase by lazy { FirebaseDatabase.getInstance() }
