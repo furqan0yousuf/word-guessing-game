@@ -6,7 +6,7 @@ const projectId = "demo-fysi-backend";
 process.env.GCLOUD_PROJECT = projectId;
 process.env.FIREBASE_DATABASE_EMULATOR_HOST ||= "127.0.0.1:9002";
 const {
-  createGameHandler, joinGameHandler, cleanupBackendForTests,
+  createGameHandler, joinGameHandler, leaveGameHandler, moderateRoomPlayerHandler, cleanupBackendForTests,
   readDatabaseForTests, writeDatabaseForTests, clearDatabaseForTests
 } = await import("../functions/index.js");
 async function adminRead(path) { return readDatabaseForTests(path); }
@@ -144,3 +144,63 @@ test("warning state is returned for the client acknowledgement flow", async () =
   assert.equal(result.warning.reason, "Please follow the community guidelines.");
 });
 
+
+
+test("leave removes membership, transfers host, and updates the safe room projection", async () => {
+  const created = await createGameHandler(request("host-a", baseCreate));
+  await joinGameHandler(request("player-b", {
+    gameCode: created.gameCode, playerName: "guest1", password: "correct horse"
+  }));
+  const result = await leaveGameHandler(request("host-a", { gameCode: created.gameCode }));
+  assert.equal(result.status, "waiting");
+  assert.equal(result.remainingPlayers, 1);
+  const room = await adminRead("backendGameRooms/" + created.gameCode);
+  const view = await adminRead("gameRoomViews/" + created.gameCode);
+  assert.equal(room.hostUid, "player-b");
+  assert.equal(room.players["player-b"].isHost, true);
+  assert.equal(room.players["host-a"], undefined);
+  assert.equal(view.hostUid, "player-b");
+  assert.equal(await adminRead("gameMemberships/" + created.gameCode + "/host-a"), null);
+});
+
+test("last player leaving closes the room and removes its public listing", async () => {
+  const created = await createGameHandler(request("host-public", { ...baseCreate, roomType: "public" }));
+  const result = await leaveGameHandler(request("host-public", { gameCode: created.gameCode }));
+  assert.equal(result.status, "closed");
+  assert.equal(result.remainingPlayers, 0);
+  const room = await adminRead("backendGameRooms/" + created.gameCode);
+  assert.equal(room.status, "closed");
+  assert.deepEqual(room.players, {});
+  assert.equal(await adminRead("publicGameListings/" + created.gameCode), null);
+});
+
+test("only the current host can kick, ban, and unban room players", async () => {
+  const created = await createGameHandler(request("host-a", baseCreate));
+  await joinGameHandler(request("player-b", {
+    gameCode: created.gameCode, playerName: "guest1", password: "correct horse"
+  }));
+  await assert.rejects(moderateRoomPlayerHandler(request("player-b", {
+    gameCode: created.gameCode, targetUid: "host-a", action: "kick"
+  })), e => e.code === "permission-denied");
+
+  const banned = await moderateRoomPlayerHandler(request("host-a", {
+    gameCode: created.gameCode, targetUid: "player-b", action: "ban"
+  }));
+  assert.equal(banned.action, "ban");
+  assert.equal(banned.targetName, "guest1");
+  const room = await adminRead("backendGameRooms/" + created.gameCode);
+  assert.equal(room.players["player-b"], undefined);
+  assert.equal(room.bannedPlayers["player-b"].name, "guest1");
+  assert.equal(await adminRead("gameMemberships/" + created.gameCode + "/player-b"), null);
+  const notifications = await adminRead("playerNotifications/player-b");
+  assert.equal(Object.values(notifications).some(item => item.type === "room_ban"), true);
+  await assert.rejects(joinGameHandler(request("player-b", {
+    gameCode: created.gameCode, playerName: "guest1", password: "correct horse"
+  })), e => e.code === "permission-denied");
+
+  const unbanned = await moderateRoomPlayerHandler(request("host-a", {
+    gameCode: created.gameCode, targetUid: "player-b", action: "unban"
+  }));
+  assert.equal(unbanned.targetName, "guest1");
+  assert.equal(await adminRead("backendGameRooms/" + created.gameCode + "/bannedPlayers/player-b"), null);
+});
