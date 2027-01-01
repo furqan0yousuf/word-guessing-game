@@ -524,17 +524,20 @@ export async function moderateRoomPlayerHandler(request, dependencies = {}) {
   }
   if (!["kick", "ban", "unban"].includes(action)) fail("invalid-argument", "Unsupported moderation action.");
 
+  let targetName = "Player";
   const room = await transactCanonicalRoom(db, gameCode, (draft, reject) => {
     if (draft.hostUid !== uid || !draft.players?.[uid]?.isHost) {
       reject("not-host"); return false;
     }
     if (action === "unban") {
       if (!draft.bannedPlayers?.[targetUid]) { reject("target-missing"); return false; }
+      targetName = String(draft.bannedPlayers[targetUid].name || "Player");
       delete draft.bannedPlayers[targetUid];
       return true;
     }
     const target = draft.players?.[targetUid];
     if (!target) { reject("target-missing"); return false; }
+    targetName = String(target.name || "Player");
     if (action === "ban") {
       draft.bannedPlayers ||= {};
       draft.bannedPlayers[targetUid] = {
@@ -547,7 +550,7 @@ export async function moderateRoomPlayerHandler(request, dependencies = {}) {
 
   if (action === "unban") {
     await syncRoomProjections(db, room);
-    return { gameCode, action, targetUid, targetName: room.bannedPlayers?.[targetUid]?.name || "Player" };
+    return { gameCode, action, targetUid, targetName };
   }
 
   await db.ref("gameMemberships/" + gameCode + "/" + targetUid).remove();
@@ -570,6 +573,14 @@ export const createGame = onCall(
 export const joinGame = onCall(
   { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
   joinGameHandler
+);
+export const leaveGame = onCall(
+  { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
+  leaveGameHandler
+);
+export const moderateRoomPlayer = onCall(
+  { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
+  moderateRoomPlayerHandler
 );
 
 export async function cleanupBackendForTests() {
