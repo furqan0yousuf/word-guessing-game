@@ -601,7 +601,7 @@ export async function startGameHandler(request, dependencies = {}) {
   const now = dependencies.now || Date.now;
   const data = request.data || {};
   const gameCode = data.gameCode;
-  if (typeof gameCode !== "string" || !/^\\d{6}$/.test(gameCode)) {
+  if (typeof gameCode !== "string" || !/^\d{6}$/.test(gameCode)) {
     fail("invalid-argument", "Game code must contain exactly 6 digits.");
   }
 
