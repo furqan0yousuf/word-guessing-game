@@ -1,0 +1,43 @@
+package com.wordguessing.game
+
+import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.functions.HttpsCallableResult
+
+/**
+ * Thin client for trusted server-side game operations.
+ *
+ * This helper deliberately does not replace the current room flow yet.
+ * Call sites will be migrated in coordinated stages so the app never writes
+ * rooms to the protected backend while still expecting to read /games.
+ */
+object GameBackend {
+
+    private val functions: FirebaseFunctions by lazy {
+        FirebaseFunctions.getInstance("us-central1")
+    }
+
+    fun call(
+        functionName: String,
+        data: Map<String, Any?>,
+        onSuccess: (Map<String, Any?>) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        functions.getHttpsCallable(functionName)
+            .call(data)
+            .addOnSuccessListener { result: HttpsCallableResult ->
+                val response = result.data as? Map<*, *>
+                if (response == null) {
+                    onFailure(IllegalStateException("The game server returned an invalid response."))
+                    return@addOnSuccessListener
+                }
+
+                val values = response.entries.associate { (key, value) ->
+                    key.toString() to value
+                }
+                onSuccess(values)
+            }
+            .addOnFailureListener { error ->
+                onFailure(error)
+            }
+    }
+}
