@@ -642,6 +642,7 @@ test("session restoration rejects roster tampering and stale membership state", 
   const roomPath = "backendGameRooms/" + created.gameCode;
 
   const originalRoom = await adminRead(roomPath);
+  const originalMembership = await adminRead(guestPath);
   await adminWrite(roomPath, {
     ...originalRoom,
     players: {
@@ -661,8 +662,12 @@ test("session restoration rejects roster tampering and stale membership state", 
     error => error.code === "permission-denied"
   );
 
-  await adminWrite(guestPath, await adminRead("gameMemberships/" + created.gameCode + "/player-b"));
+  await adminWrite(guestPath, originalMembership);
   await adminWrite(roomPath + "/players/player-b/isHost", true);
+  await assert.rejects(
+    getGameSessionHandler(request("player-b", { gameCode: created.gameCode })),
+    error => error.code === "permission-denied"
+  );
   await assert.rejects(
     getGameSessionHandler(request("player-b", { gameCode: created.gameCode })),
     error => error.code === "permission-denied"
