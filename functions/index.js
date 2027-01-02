@@ -433,7 +433,7 @@ export async function getGameSessionHandler(request, dependencies = {}) {
   const db = dependencies.database || getDatabase();
   const now = dependencies.now || Date.now;
   const gameCode = request.data?.gameCode;
-  if (typeof gameCode !== "string" || !/^\\d{6}$/.test(gameCode)) {
+  if (typeof gameCode !== "string" || !/^\d{6}$/.test(gameCode)) {
     fail("invalid-argument", "Game code must contain exactly 6 digits.");
   }
 
