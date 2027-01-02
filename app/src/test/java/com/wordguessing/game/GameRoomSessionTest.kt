@@ -144,7 +144,8 @@ class GameRoomSessionTest {
             membership = mapOf(
                 "gameCode" to "654321", "name" to "guest1", "isHost" to false,
                 "isActive" to true, "joinedAt" to 456L, "roomType" to "public"
-            )
+            ),
+            manualWord = "UNEXPECTED-SECRET"
         )
 
         val session = GameRoomSession.fromBackendResult(result, guestUid)
@@ -152,6 +153,40 @@ class GameRoomSessionTest {
         assertEquals(false, session?.isHost)
         assertEquals("host-user", session?.initialRoomView?.hostUid)
         assertEquals("guest1", session?.initialRoomView?.players?.get(guestUid)?.name)
+        assertNull(session?.manualWordForHost)
+    }
+
+    @Test
+    fun privateHostCanRetainServerProvidedManualWord() {
+        val result = validResult().copy(manualWord = "ORCHARD")
+        val session = GameRoomSession.fromBackendResult(result, "authenticated-user")
+
+        assertNotNull(session)
+        assertEquals("ORCHARD", session?.manualWordForHost)
+    }
+
+    @Test
+    fun publicHostDoesNotRetainUnexpectedManualWord() {
+        val hostUid = "public-host"
+        val host = mapOf<String, Any?>(
+            "name" to "host1", "isHost" to true, "isActive" to true, "joinedAt" to 123L
+        )
+        val result = GameBackendRoomResult(
+            gameCode = "654321",
+            room = mapOf(
+                "gameCode" to "654321", "roomType" to "public", "isPublic" to true,
+                "hostUid" to hostUid, "players" to mapOf(hostUid to host)
+            ),
+            membership = mapOf(
+                "gameCode" to "654321", "name" to "host1", "isHost" to true,
+                "isActive" to true, "joinedAt" to 123L, "roomType" to "public"
+            ),
+            manualWord = "UNEXPECTED-SECRET"
+        )
+
+        val session = GameRoomSession.fromBackendResult(result, hostUid)
+        assertNotNull(session)
+        assertNull(session?.manualWordForHost)
     }
 
     @Test
