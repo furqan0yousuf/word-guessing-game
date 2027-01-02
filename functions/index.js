@@ -777,6 +777,13 @@ export async function submitLetterGuessHandler(request, dependencies = {}) {
 
     draft.guessedLetters ||= {};
     draft.guessedLetters[letter] = true;
+    // Publish only the masked answer pattern with letters already guessed.
+    // The full answer remains in the protected gameSecrets node.
+    draft.wordPattern = [...answer].map(character => {
+      if (character === " " || !/[A-Z]/.test(character) ||
+          draft.guessedLetters[character] === true) return character;
+      return "_";
+    }).join("");
     const occurrences = [...answer].filter(character => character === letter).length;
     if (occurrences > 0) {
       points = occurrences;
