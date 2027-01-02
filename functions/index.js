@@ -423,6 +423,45 @@ export async function joinGameHandler(request, dependencies = {}) {
   return safeResult(room, uid, warning, true);
 }
 
+/**
+ * Restores an existing authenticated room session without rejoining the room.
+ * Both the membership record and canonical roster must agree; a room code
+ * alone never grants access. The safe response never includes room secrets.
+ */
+export async function getGameSessionHandler(request, dependencies = {}) {
+  const uid = requireAuth(request);
+  const db = dependencies.database || getDatabase();
+  const now = dependencies.now || Date.now;
+  const gameCode = request.data?.gameCode;
+  if (typeof gameCode !== "string" || !/^\\d{6}$/.test(gameCode)) {
+    fail("invalid-argument", "Game code must contain exactly 6 digits.");
+  }
+
+  const [membershipSnapshot, roomSnapshot] = await Promise.all([
+    db.ref("gameMemberships/" + gameCode + "/" + uid).get(),
+    db.ref("backendGameRooms/" + gameCode).get()
+  ]);
+  if (!membershipSnapshot.exists() || !roomSnapshot.exists()) {
+    fail("permission-denied", "You are no longer a member of this game.");
+  }
+
+  const room = roomSnapshot.val();
+  const player = room.players?.[uid];
+  const storedMembership = membershipSnapshot.val();
+  if (!player || !storedMembership ||
+      storedMembership.gameCode !== gameCode ||
+      storedMembership.name !== player.name ||
+      storedMembership.isHost !== (player.isHost === true) ||
+      storedMembership.isActive !== (player.isActive === true) ||
+      Number(storedMembership.joinedAt) !== Number(player.joinedAt) ||
+      storedMembership.roomType !== room.roomType) {
+    fail("permission-denied", "Your game membership could not be verified.");
+  }
+
+  const warning = await getAccountModeration(db, uid, now());
+  return safeResult(room, uid, warning, true);
+}
+
 function orderedRoomPlayers(room) {
   return Object.entries(room.players || {})
     .filter(([uid, player]) => Boolean(uid) && player && typeof player === "object")
@@ -1280,6 +1319,10 @@ export async function startNextRoundHandler(request, dependencies = {}) {
 export const createGame = onCall(
   { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
   createGameHandler
+);
+export const getGameSession = onCall(
+  { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
+  getGameSessionHandler
 );
 export const joinGame = onCall(
   { region: REGION, maxInstances: 5, timeoutSeconds: 30, memory: "256MiB" },
