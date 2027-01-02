@@ -282,6 +282,29 @@ object GameBackend {
         }, onFailure)
     }
 
+    /**
+     * Restores a session from the minimal, untrusted navigation handoff.
+     * The UID in the extras is checked against FirebaseAuth before the server
+     * is asked to revalidate membership and return a fresh room snapshot.
+     */
+    fun restoreGameSessionFromHandoff(
+        extras: Map<String, Any?>,
+        onSuccess: (GameRoomSession) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        val authenticatedUid = FirebaseAuth.getInstance().currentUser?.uid
+        if (authenticatedUid.isNullOrBlank()) {
+            onFailure(IllegalStateException("Please sign in to restore this game."))
+            return
+        }
+        val identity = GameRoomSessionHandoff.fromExtras(extras, authenticatedUid)
+        if (identity == null) {
+            onFailure(IllegalArgumentException("The saved game session is invalid for this account."))
+            return
+        }
+        restoreGameSession(identity.gameCode, onSuccess, onFailure)
+    }
+
     private fun parseRoomResult(response: Map<String, Any?>): GameBackendRoomResult? {
         val gameCode = response["gameCode"] as? String ?: return null
         if (!gameCode.matches(Regex("\\d{6}"))) return null
