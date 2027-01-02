@@ -249,6 +249,39 @@ object GameBackend {
         }, onFailure)
     }
 
+    /**
+     * Restores a previously joined room using only its code. The callable
+     * verifies the authenticated UID against both server membership and roster.
+     */
+    fun restoreGameSession(
+        gameCode: String,
+        onSuccess: (GameRoomSession) -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+        if (uid.isNullOrBlank()) {
+            onFailure(IllegalStateException("Please sign in to restore this game."))
+            return
+        }
+        if (!gameCode.matches(Regex("\\d{6}"))) {
+            onFailure(IllegalArgumentException("The game code is invalid."))
+            return
+        }
+        call("getGameSession", mapOf("gameCode" to gameCode), { response ->
+            val result = parseRoomResult(response)
+            if (result == null) {
+                onFailure(IllegalStateException("The game server returned incomplete session details."))
+                return@call
+            }
+            val session = GameRoomSession.fromBackendResult(result, uid)
+            if (session == null) {
+                onFailure(IllegalStateException("Your game membership could not be verified."))
+            } else {
+                onSuccess(session)
+            }
+        }, onFailure)
+    }
+
     private fun parseRoomResult(response: Map<String, Any?>): GameBackendRoomResult? {
         val gameCode = response["gameCode"] as? String ?: return null
         if (!gameCode.matches(Regex("\\d{6}"))) return null
