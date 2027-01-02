@@ -1,8 +1,11 @@
 package com.wordguessing.game
 
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ServerValue
+import com.google.firebase.database.ValueEventListener
 
 /**
  * Tracks this authenticated player's connection for one backend game session.
@@ -10,7 +13,8 @@ import com.google.firebase.database.ServerValue
  * Presence is a convenience signal only; it never grants room membership or
  * host authority. Call connect() after the server has created membership.
  * Call markDisconnected() before an intentional leave while membership still
- * exists. Unexpected network loss is handled by Firebase onDisconnect.
+ * exists. Firebase's onDisconnect operation handles unexpected network loss.
+ * The .info/connected listener re-registers that operation after reconnects.
  */
 class GamePresenceTracker(
     gameCode: String,
@@ -19,10 +23,15 @@ class GamePresenceTracker(
 ) {
     private val presenceReference: DatabaseReference =
         databaseRoot.child("gamePresence").child(gameCode).child(uid)
+    private val connectionReference: DatabaseReference =
+        databaseRoot.child(".info/connected")
 
     @Volatile
     private var connectRequested = false
+    private var registrationInFlight = false
+    private var connectionListener: ValueEventListener? = null
 
+    @Synchronized
     fun connect(
         onConnected: () -> Unit,
         onFailure: (Exception) -> Unit
@@ -34,35 +43,74 @@ class GamePresenceTracker(
         if (connectRequested) return
         connectRequested = true
 
-        // Register the disconnect write before publishing the connected state.
-        presenceReference.onDisconnect()
-            .setValue(GamePresencePayload.disconnected())
-            .addOnSuccessListener {
-                if (!connectRequested) return@addOnSuccessListener
-                presenceReference.setValue(GamePresencePayload.connected())
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                if (snapshot.getValue(Boolean::class.java) != true) {
+                    synchronized(this@GamePresenceTracker) {
+                        registrationInFlight = false
+                    }
+                    return
+                }
+
+                val shouldRegister = synchronized(this@GamePresenceTracker) {
+                    if (!connectRequested || registrationInFlight) {
+                        false
+                    } else {
+                        registrationInFlight = true
+                        true
+                    }
+                }
+                if (!shouldRegister) return
+
+                // The disconnect write must be registered before "connected".
+                presenceReference.onDisconnect()
+                    .setValue(GamePresencePayload.disconnected())
                     .addOnSuccessListener {
-                        if (connectRequested) onConnected()
+                        synchronized(this@GamePresenceTracker) {
+                            registrationInFlight = false
+                        }
+                        if (!connectRequested) return@addOnSuccessListener
+                        presenceReference.setValue(GamePresencePayload.connected())
+                            .addOnSuccessListener {
+                                if (connectRequested) onConnected()
+                            }
+                            .addOnFailureListener { error ->
+                                onFailure(error)
+                            }
                     }
                     .addOnFailureListener { error ->
-                        connectRequested = false
-                        onFailure(error)
+                        synchronized(this@GamePresenceTracker) {
+                            registrationInFlight = false
+                        }
+                        if (connectRequested) onFailure(error)
                     }
             }
-            .addOnFailureListener { error ->
-                connectRequested = false
-                onFailure(error)
+
+            override fun onCancelled(error: DatabaseError) {
+                if (connectRequested) onFailure(error.toException())
             }
+        }
+        connectionListener = listener
+        connectionReference.addValueEventListener(listener)
     }
 
     /**
-     * Marks an intentional exit while the membership record still authorizes
-     * this player's narrow presence write, then cancels the pending disconnect.
+     * Marks an intentional exit while membership still authorizes this player's
+     * narrow presence write, then cancels the pending disconnect operation.
      */
     fun markDisconnected(
         onComplete: () -> Unit,
         onFailure: (Exception) -> Unit
     ) {
-        connectRequested = false
+        val oldListener = synchronized(this) {
+            connectRequested = false
+            registrationInFlight = false
+            val current = connectionListener
+            connectionListener = null
+            current
+        }
+        oldListener?.let(connectionReference::removeEventListener)
+
         presenceReference.setValue(GamePresencePayload.disconnected())
             .addOnSuccessListener {
                 presenceReference.onDisconnect()
