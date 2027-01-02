@@ -631,3 +631,55 @@ test("the safe room view reveals the answer only after the round finishes", asyn
   assert.equal("secretWord" in finishedView, false);
   assert.equal("manualWord" in finishedView, false);
 });
+
+test("session restoration rejects roster tampering and stale membership state", async () => {
+  const created = await createGameHandler(request("host-a", baseCreate));
+  await joinGameHandler(request("player-b", {
+    gameCode: created.gameCode, playerName: "guest1", password: "correct horse"
+  }));
+
+  const guestPath = "gameMemberships/" + created.gameCode + "/player-b";
+  const roomPath = "backendGameRooms/" + created.gameCode;
+
+  const originalRoom = await adminRead(roomPath);
+  await adminWrite(roomPath, {
+    ...originalRoom,
+    players: {
+      ...originalRoom.players,
+      "player-b": { ...originalRoom.players["player-b"], isActive: false }
+    }
+  });
+  await assert.rejects(
+    getGameSessionHandler(request("player-b", { gameCode: created.gameCode })),
+    error => error.code === "permission-denied"
+  );
+
+  await adminWrite(roomPath, originalRoom);
+  await adminWrite(guestPath + "/isActive", false);
+  await assert.rejects(
+    getGameSessionHandler(request("player-b", { gameCode: created.gameCode })),
+    error => error.code === "permission-denied"
+  );
+
+  await adminWrite(guestPath, await adminRead("gameMemberships/" + created.gameCode + "/player-b"));
+  await adminWrite(roomPath + "/players/player-b/isHost", true);
+  await assert.rejects(
+    getGameSessionHandler(request("player-b", { gameCode: created.gameCode })),
+    error => error.code === "permission-denied"
+  );
+});
+
+test("a player who has left cannot restore the former room session", async () => {
+  const created = await createGameHandler(request("host-a", baseCreate));
+  await joinGameHandler(request("player-b", {
+    gameCode: created.gameCode, playerName: "guest1", password: "correct horse"
+  }));
+
+  await leaveGameHandler(request("player-b", { gameCode: created.gameCode }));
+
+  await assert.rejects(
+    getGameSessionHandler(request("player-b", { gameCode: created.gameCode })),
+    error => error.code === "permission-denied"
+  );
+});
+
