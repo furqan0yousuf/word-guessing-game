@@ -51,10 +51,13 @@ class GameRoundController(
      */
     fun stop() {
         started = false
-        val oldRoom = currentRoom
+        // Remove the secret listener using the exact room snapshot that was
+        // used when it was attached. currentRoom may already represent a later
+        // round, which can point to a different secret database key.
+        val oldSecretRoom = secretRoom
         val oldSecretListener = secretListener
-        if (oldRoom != null && oldSecretListener != null) {
-            GameRoundSecretSource.removeListener(oldRoom, oldSecretListener, currentUid)
+        if (oldSecretRoom != null && oldSecretListener != null) {
+            GameRoundSecretSource.removeListener(oldSecretRoom, oldSecretListener, currentUid)
         }
         secretListener = null
         secretRoom = null
