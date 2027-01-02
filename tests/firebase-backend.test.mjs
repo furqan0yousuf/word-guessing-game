@@ -317,9 +317,11 @@ test("letter guesses are validated by the server and update score and turns with
   assert.equal(correct.points, 1);
   assert.equal(correct.room.currentPlayerUid, "player-b");
   assert.equal(correct.room.players["player-b"].name, "guest1");
+  assert.equal(correct.room.wordPattern, "O______");
   const roomAfterCorrect = await adminRead("backendGameRooms/" + created.gameCode);
   assert.equal(roomAfterCorrect.scores["player-b"], 1);
   assert.equal(roomAfterCorrect.guessedLetters.O, true);
+  assert.equal(roomAfterCorrect.wordPattern, "O______");
   assert.equal("secretWord" in roomAfterCorrect, false);
   assert.equal("word" in correct.room, false);
 
