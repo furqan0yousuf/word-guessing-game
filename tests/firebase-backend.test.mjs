@@ -6,7 +6,7 @@ const projectId = "demo-fysi-backend";
 process.env.GCLOUD_PROJECT = projectId;
 process.env.FIREBASE_DATABASE_EMULATOR_HOST ||= "127.0.0.1:9002";
 const {
-  createGameHandler, joinGameHandler, leaveGameHandler, moderateRoomPlayerHandler, startGameHandler, submitLetterGuessHandler, submitWholeWordGuessHandler, missedTurnHandler, chooseNextWordMasterHandler, startNextRoundHandler, cleanupBackendForTests,
+  createGameHandler, joinGameHandler, getGameSessionHandler, leaveGameHandler, moderateRoomPlayerHandler, startGameHandler, submitLetterGuessHandler, submitWholeWordGuessHandler, missedTurnHandler, chooseNextWordMasterHandler, startNextRoundHandler, cleanupBackendForTests,
   readDatabaseForTests, writeDatabaseForTests, clearDatabaseForTests
 } = await import("../functions/index.js");
 async function adminRead(path) { return readDatabaseForTests(path); }
@@ -145,6 +145,47 @@ test("warning state is returned for the client acknowledgement flow", async () =
 });
 
 
+
+test("game session restoration requires matching membership and returns only a safe room view", async () => {
+  const created = await createGameHandler(request("host-a", {
+    ...baseCreate, wordSelection: "Manual Word", manualWord: "ORCHARD"
+  }));
+  await joinGameHandler(request("player-b", {
+    gameCode: created.gameCode, playerName: "guest1", password: "correct horse"
+  }));
+
+  const restoredHost = await getGameSessionHandler(
+    request("host-a", { gameCode: created.gameCode }),
+    { now: () => 123456 }
+  );
+  assert.equal(restoredHost.gameCode, created.gameCode);
+  assert.equal(restoredHost.membership.name, "host1");
+  assert.equal(restoredHost.manualWord, "ORCHARD");
+  assert.equal("passwordVerifier" in restoredHost.room, false);
+  assert.equal("manualWord" in restoredHost.room, false);
+  assert.equal("secretWord" in restoredHost.room, false);
+
+  const restoredGuest = await getGameSessionHandler(
+    request("player-b", { gameCode: created.gameCode })
+  );
+  assert.equal(restoredGuest.membership.name, "guest1");
+  assert.equal("manualWord" in restoredGuest, false);
+
+  await assert.rejects(
+    getGameSessionHandler(request("outsider", { gameCode: created.gameCode })),
+    error => error.code === "permission-denied"
+  );
+  await assert.rejects(
+    getGameSessionHandler(request("host-a", { gameCode: "bad-code" })),
+    error => error.code === "invalid-argument"
+  );
+
+  await adminWrite("gameMemberships/" + created.gameCode + "/player-b/name", "tampered");
+  await assert.rejects(
+    getGameSessionHandler(request("player-b", { gameCode: created.gameCode })),
+    error => error.code === "permission-denied"
+  );
+});
 
 test("leave removes membership, transfers host, and updates the safe room projection", async () => {
   const created = await createGameHandler(request("host-a", baseCreate));
