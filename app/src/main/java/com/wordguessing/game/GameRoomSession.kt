@@ -63,7 +63,7 @@ data class GameRoomSession(
                 joinedAt = joinedAt,
                 roomType = roomType,
                 initialRoomView = roomView,
-                manualWordForHost = result.manualWord,
+                manualWordForHost = result.manualWord?.takeIf { isHost && roomType == "private" },
                 warning = result.warning
             )
         }
